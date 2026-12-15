@@ -30,13 +30,18 @@ Done in this pass:
   146,488,674 bytes, signed `CN=Ripcord` (same key), key scan clean,
   installs over v1.0.0. Published as a GitHub release.
 
+Resolved in this pass (2026-12-15, 23:35 IST):
+
+- **Render deploy triggered manually** (`dep-dcgnkcc9v7es73a4o3r0`,
+  commit `7340e13`, status live). Live `POST /v1/auth/nonce` now returns
+  the **Aegis** statement, and live portfolio responses carry `logoUrl` on
+  every position (verified: 50/50 logos on two real mainnet wallets).
+
 Still open:
 
-1. **Render did not auto-deploy** the new backend commit. The live API
-   still says "Sign in to Ripcord" and returns no `logoUrl`. Sign-in works
-   regardless. Trigger a manual deploy in the Render dashboard.
-2. **Demo video** (≤ 3 min, public link) not recorded.
-3. Real device / real wallet never tested.
+1. **Demo video** (≤ 3 min, public link) not recorded. README now has a
+   marked slot (`## Screenshots & demo`) to paste the link into.
+2. Real device / real wallet never tested.
 
 ## Where each part stands
 
@@ -44,7 +49,7 @@ Still open:
 |---|---|---|
 | Risk engine | Done | 13 tests pass |
 | Backend API | Done; token icons added locally | 21 tests pass; typecheck clean |
-| Backend deployment | Live, but on the old commit | `/health` 200, `configured:analyst`; exit-quote 200 (checked today) |
+| Backend deployment | Live on `7340e13`; Aegis statement + `logoUrl` confirmed | `/health` 200, `configured:analyst`; nonce + portfolio checks today |
 | Mobile app | Done; refreshed UI and Aegis brand locally | Typecheck clean |
 | Release APK | Built with Aegis, missing token icons | See "Release APK" below |
 | Wallet / SIWS | Verified with Fake Wallet on an emulator only | `p3-verified.png`, `final-deployed-siws.png` (old UI) |

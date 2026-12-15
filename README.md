@@ -164,12 +164,25 @@ Jupiter quote.
   (connect/disconnect/reconnect, SIWS verified). No Seeker hardware was
   used, and no mainnet transaction was signed during testing.
 
+## Why this is a phone app
+
+The product is the moment *before* you sell: you are holding the phone,
+deciding whether to exit, and the only way to act is to sign in your
+wallet. That loop is phone-native end to end — Mobile Wallet Adapter
+talks to the wallet app on the same device, the user approves with a
+hold gesture, and the signed swap goes back to be broadcast. On top of
+that, the Wallet screen reads the wallet's primary `.skr` name and
+whether it holds the Seeker Genesis Token on mainnet, which only exists
+on Seeker-class devices.
+
 ## Built during the hackathon
 
-Everything in this repo was built during the hackathon (build plan dated
-14 Dec 2026), starting from the official template: the backend, risk
-engine, all ten screens, SIWS, the Jupiter exit flow, the Aegis brand and
-the CoinGecko integration.
+Everything in this repo was built during the hackathon, starting from the
+official template: the backend, risk engine, all ten screens, SIWS, the
+Jupiter exit flow, the Aegis brand and the CoinGecko integration. This is a
+new project, not a pre-existing one — the first commit is dated
+**14 Dec 2026**, after the 1 Dec cut-off, so the entire app satisfies the
+"new work from 1 Dec onwards" rule with nothing to carve out.
 
 ## Risk engine
 
@@ -210,9 +223,11 @@ cd apps/mobile/android && ./gradlew :app:assembleRelease         # release-signe
 
 ## Screenshots & demo
 
+**Demo video (≤3 min):** <!-- TODO: paste the public YouTube / Loom / X link here before submitting -->
+_pending upload — script and shot list: `docs/release/demo-script.md`._
+
 Current screenshots: `docs/screenshots/`. Earlier validation captures
-(pre-rebrand UI): `docs/testing/screenshots/`. Demo script:
-`docs/release/demo-script.md`; recording checklist:
+(pre-rebrand UI): `docs/testing/screenshots/`. Recording checklist:
 `docs/release/demo-checklist.md`.
 
 ## Configuration
