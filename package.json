@@ -1,0 +1,17 @@
+{
+  "name": "ripcord",
+  "version": "1.0.0",
+  "private": true,
+  "packageManager": "pnpm@12.29.0",
+  "scripts": {
+    "test": "vitest run packages/risk-engine apps/api",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "dev:api": "pnpm --filter @ripcord/api dev",
+    "dev:mobile": "pnpm --filter ripcord-mobile start",
+    "android": "pnpm --filter ripcord-mobile android"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.3",
+    "vitest": "^3.2.4"
+  }
+}
