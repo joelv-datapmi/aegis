@@ -163,9 +163,10 @@ the APK** (byte-scan verified).
   balances use the Analyst wallet-balances fallback (first page).
 - Verified with Fake Wallet on an emulator only — **no real wallet, no
   Seeker device, no mainnet signing/broadcast** in validation.
-- Public backend deployment pending hosting credentials (container-ready;
-  see `docs/release/deployment.md`). Release APK is signed with a locally
-  generated key kept outside the repo (`docs/release/signing.md`).
+- Backend deployed at https://ripcord-api.onrender.com (Render free tier —
+  may spin down when idle; see `docs/release/deployment.md`). Release APK is
+  signed with a locally generated key kept outside the repo
+  (`docs/release/signing.md`) and embeds the deployed API URL.
 
 Full evidence: `docs/testing/post-mvp-audit.md`,
 `docs/testing/hackathon-readiness.md`, `docs/release/submission-report.md`.

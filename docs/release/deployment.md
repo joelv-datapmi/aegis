@@ -2,10 +2,12 @@
 
 ## Current state (2026-12-15)
 
-**No public deployment exists yet** — this environment has no hosting
-credentials (no Fly/Railway/Vercel/AWS/GCP tokens, no platform CLIs), so a
-public URL could not be honestly claimed. The deployable artefact is ready
-and locally verified:
+**Deployed: https://ripcord-api.onrender.com** — Render web service
+`ripcord-api` (free plan, Singapore, Docker, health check `/health`),
+created via the Render MCP from the public GitHub repo
+`joelv-datapmi/ripcord` with env secrets set in Render. Public smoke tests
+pass (see `docs/release/submission-report.md` §2). The originally prepared
+artefact, locally verified before deployment:
 
 - `apps/api/Dockerfile` (build context = repo root:
   `docker build -f apps/api/Dockerfile -t ripcord-api .`)

@@ -6,8 +6,10 @@ in this workspace during the submission sprint.
 ## 1. Final APK
 
 - **Location:** `apps/mobile/android/app/build/outputs/apk/release/app-release.apk`
-- **Size:** 146,029,326 bytes (140 MB)
-- **SHA-256:** `365f9bb6240e1d9f36dd5b3ff1027d3680c91d1c230436be5d29bb1d5ebe005f`
+- **Size:** 146,029,162 bytes (140 MB)
+- **SHA-256:** `473d16d054fddf70c8c4bfd420e66748b7d373f8705491b583abe5f5a11ff35a`
+- **API baked in:** `EXPO_PUBLIC_API_URL=https://ripcord-api.onrender.com`
+  (verified present in the APK JS bundle; emulator default absent)
 - **ABIs:** arm64-v8a, armeabi-v7a, x86, x86_64 (multi-ABI, versionName 1.0.0, versionCode 1)
 - **Signer:** `CN=Ripcord, OU=Hackathon, O=Ripcord, L=Unknown, ST=Unknown, C=US`
   (cert SHA-256 `89b797baac6de6b033a6aef24721ed16a25222a6b41745a592e763fa198b504d`)
@@ -30,21 +32,28 @@ cd apps/mobile/android && ./gradlew :app:assembleRelease
 
 ## 2. Backend deployment URL
 
-**Not publicly deployed — blocker (no hosting credentials in this
-environment).** Checked: no Fly/Railway/Vercel/AWS/GCP/Render tokens in env,
-no platform CLIs installed (Docker CLI present, daemon unavailable).
-Nothing is claimed deployed.
+**Deployed on Render (2026-12-15): https://ripcord-api.onrender.com**
 
-Deploy-ready artefact, locally smoke-verified via the exact production
-start path (`pnpm --filter @ripcord/api start`, `PORT=3109`):
-`/health` → `configured:analyst`; `/v1/tokens/{SOL}/risk` → live;
-`/v1/tokens/{SOL}/exit-quote` → Jupiter live; `/v1/wallets/{holder}/portfolio`
-→ live (Analyst fallback, 50 positions). Container: `apps/api/Dockerfile`
-(context = repo root). Full steps: `docs/release/deployment.md` — one
-command/image-push once a host account + token exist, then smoke-test the
-public URL and rebuild the APK with
-`EXPO_PUBLIC_API_URL=https://<your-api>` (inlined at bundle time; current APK
-uses the emulator default `http://10.0.2.2:3000`).
+- Service: `ripcord-api` (`srv-dcge120473hc73a0ee9g`), workspace
+  "JOEL's workspace" (`tea-dcgdob3ncjis738h10pg`)
+- Runtime: Docker (`apps/api/Dockerfile`, context = repo root), plan **free**,
+  region **singapore**, health check `/health`, auto-deploy on commit
+  (first auto-deploy did not fire; redeploys triggered via the Render MCP)
+- Repo: https://github.com/joelv-datapmi/ripcord (made public for Render's
+  git fetch; no secrets in git — `.env` git-ignored and verified untracked)
+- Env vars configured in Render (names only): `COINGECKO_API_KEY`,
+  `COINGECKO_PLAN=analyst`, `NODE_ENV=production`, `SOLANA_RPC_URL`,
+  `SIWS_DOMAIN=ripcord.app`
+- Deploys: `dep-dcge12o473hc73a0eg50` (first, live) and
+  `dep-dcge8sugekts73enbsv0` (empty-wallet fallback fix, live)
+- Production verification (all against the public URL): `/health` 200
+  `configured:analyst`; `/v1/tokens/{SOL}/risk` 200 live (SOL, 3 top pools);
+  `/v1/tokens/{SOL}/exit-quote` 200 Jupiter-live (1 SOL → 55.09 USDC);
+  `/v1/wallets/{holder}/portfolio` 200 live (50 positions, SOL valued,
+  labelled warnings); invalid address → 400; unknown route → 404; CORS
+  preflight → 204 + `access-control-allow-origin: *`; response bodies
+  scanned — no secret values present.
+- APK now embeds this URL (verified in bundle; emulator default gone).
 
 Local backend for demo/dev: `pnpm dev:api` (keys from root `.env`,
 git-ignored; CoinGecko Analyst configured and live-verified).
@@ -57,8 +66,9 @@ git-ignored; CoinGecko Analyst configured and live-verified).
   `apps/mobile`.
 - Release build: `assembleRelease` BUILD SUCCESSFUL; apksigner verifies
   (above); install + cold launch verified on emulator.
-- No deployed-URL smoke test (no deployment — see §2); local prod-start
-  smoke above covers the same code path.
+- Deployed-URL smoke tests: see §2 (all 200, errors 400/404 correct,
+  CORS 204). Tests: 32 passed after the empty-wallet fallback fix
+  (13 risk-engine + 19 API).
 
 ## 4. Verified live features
 
@@ -107,8 +117,11 @@ mainnet transaction occurred.
 
 ## 7. Remaining limitations
 
-- No public backend deployment yet (credentials needed) — APK defaults to
-  emulator-local API URL.
+- Deployed backend is on Render's **free** instance type (spins down when
+  idle; first request after idle is slow). Auto-deploy on push did not fire
+  for the first redeploy — triggered manually via MCP; watch for this.
+- Repo was made **public** so Render could fetch it without git credentials;
+  no secrets are in git (verified untracked `.env`/keystore).
 - No live model exit estimates (insufficient raw-reserve data; CLMM pools).
 - Wallet validation is Fake Wallet + emulator only. **No real Android
   wallet/device was available (`adb devices` shows only the emulator), and
@@ -123,7 +136,7 @@ mainnet transaction occurred.
 
 ## 8. Exact submission checklist
 
-- [x] Tests 31/31 + all typechecks clean (fresh runs above)
+- [x] Tests 32/32 + all typechecks clean (fresh runs above)
 - [x] Release APK built, signed (CN=Ripcord), scanned (no secrets), checksummed
 - [x] APK installed + launched standalone on emulator
 - [x] Screenshots of the actual running app (`docs/testing/screenshots/`)
@@ -131,10 +144,11 @@ mainnet transaction occurred.
       engine + limitations, install/build) — judge-readable
 - [x] Demo script (60–90s) + recording checklist
 - [x] Architecture/security/testing docs current; audit + readiness reports
-- [ ] Deploy backend (host account/token → `docs/release/deployment.md`),
-      smoke-test public `/health` + portfolio + token-risk + quote endpoints
-- [ ] Rebuild APK with `EXPO_PUBLIC_API_URL=https://<deployed-url>`, re-scan,
-      re-checksum; test against deployed API from device/emulator
+- [x] Backend deployed to Render (https://ripcord-api.onrender.com), public
+      `/health` + portfolio + token-risk + quote endpoints smoke-tested (§2)
+- [x] APK rebuilt with `EXPO_PUBLIC_API_URL=https://ripcord-api.onrender.com`,
+      re-scanned, re-checksummed; SIWS + live portfolio tested in-app against
+      the deployed API (`final-deployed-siws.png`, `final-deployed-overview.png`)
 - [ ] Real-wallet pass (Phantom/Seeker wallet on a real device): SIWS +
       quote review; signing/broadcast only with explicit human approval
 - [ ] Back up `~/.android/ripcord-release.keystore` + `ripcord-signing.env`
