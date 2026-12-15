@@ -1,5 +1,8 @@
 # Hackathon readiness — post-MVP validation report
 
+> **Historical snapshot.** This report predates release signing, the Render deployment and the Aegis rebrand. Its "debug-signed" and "blockers" sections are superseded. It is kept as evidence and is not
+> updated. For the current state, read `docs/release/status-report.md`.
+
 Date: 2026-12-15. Scope: validation only — no architecture rebuild, no
 redesign of working screens, no fake live data, no mainnet signing/broadcast,
 no Seeker hardware claim (no Seeker device owned or used).

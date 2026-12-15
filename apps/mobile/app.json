@@ -11,7 +11,8 @@
         "android.permission.SYSTEM_ALERT_WINDOW"
       ],
       "package": "com.ripcord.app",
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "versionCode": 2
     },
     "experiments": {
       "reactCompiler": true,
@@ -22,7 +23,7 @@
       "icon": "./assets/expo.icon",
       "bundleIdentifier": "com.ripcord.app"
     },
-    "name": "Ripcord",
+    "name": "Aegis",
     "orientation": "portrait",
     "plugins": [
       [
@@ -53,6 +54,7 @@
     "web": {
       "favicon": "./assets/images/favicon.png",
       "output": "static"
-    }
+    },
+    "version": "1.1.0"
   }
 }

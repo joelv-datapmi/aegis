@@ -20,6 +20,10 @@ called demo on camera; never imply a mainnet transaction occurred.
 - [ ] Do **not** sign or broadcast any mainnet transaction during recording.
       Emergency Exit in demo mode is simulated and labelled as such.
 
+The app is now named **Aegis** and opens with a short animated splash.
+Say "Aegis" on camera. The package id is still `com.ripcord.app`, so the
+commands above are unchanged.
+
 ## Shot list (in order)
 
 1. **Onboarding** — three steps; point at "Illustrative example — not a

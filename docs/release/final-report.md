@@ -1,4 +1,7 @@
-# Ripcord — final report
+# Aegis — final report
+
+> **Historical snapshot.** This report covers the first MVP pass (23 tests, before git, release signing and deployment). It is kept as evidence and is not
+> updated. For the current state, read `docs/release/status-report.md`.
 
 Plan: `docs/superpowers/plans/2026-12-14-ripcord-build.md`. Executed inline
 (superpowers `executing-plans` + `test-driven-development`) continuing from

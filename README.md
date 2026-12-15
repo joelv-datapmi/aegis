@@ -1,11 +1,11 @@
-# Ripcord — know what your Solana position is really worth when you sell
+# Aegis — know what your Solana position is really worth when you sell
 
 Most portfolio apps show the **paper value** of your tokens: last price ×
 balance. That number quietly assumes you can sell everything at that price.
 For thinly-traded Solana tokens that assumption is wrong — often by 10–40%.
-Ripcord exists to close that gap.
+Aegis exists to close that gap.
 
-Ripcord is an Android app (Expo/React Native, built for Seeker-class Solana
+Aegis is an Android app (Expo/React Native, built for Seeker-class Solana
 Mobile devices) plus a small backend. It shows three numbers side by side,
 never conflated:
 
@@ -15,11 +15,18 @@ never conflated:
    model in exact bigint math. Always labelled as a model estimate.
 3. **Live executable quote** — a real Jupiter route with exact minimums and
    an expiry. Only this can be signed, and only by you, in your wallet,
-   after an explicit hold-to-approve review. Ripcord never has custody and
+   after an explicit hold-to-approve review. Aegis never has custody and
    never signs or broadcasts on your behalf.
 
 …plus whale/liquidity intelligence that separates **observed facts** from
 **inference**, so a large transfer is never presented as a sale.
+
+> **Name.** The product was renamed from *Ripcord* to *Aegis* on 2026-12-15.
+> Technical identifiers keep the old name on purpose: the Android package
+> `com.ripcord.app`, the `ripcord://` URL scheme, the SIWS domain
+> `ripcord.app`, the `@ripcord/*` workspace packages, the Render service
+> `ripcord-api`, and the release signing key (`CN=Ripcord`). Changing the
+> package id or signing key would break updates to installed builds.
 
 > Not financial advice. Estimates are approximations, not guaranteed
 > execution prices.
@@ -45,6 +52,11 @@ never conflated:
 - **Wallet** — MWA connect/disconnect/reconnect, Sign-In-with-Solana
   (server-issued single-use nonce, ed25519 verified server-side), cluster
   switching, demo/live mode.
+- **Token icons** — live positions show the token's icon from CoinGecko
+  onchain data. Unknown or failed icons fall back to a ticker badge; an
+  icon failure never fails the portfolio.
+- **Brand & launch** — Aegis "Gap" mark, adaptive/themed Android icons, and
+  a ~0.9 s animated splash that respects Reduce Motion (`branding/`).
 
 ## Architecture
 
@@ -77,7 +89,8 @@ flowchart LR
 | `packages/contracts` | Shared zod schemas (API ↔ mobile). |
 | `packages/risk-engine` | Pure bigint/decimal exit-risk model — no floats on money paths. |
 | `packages/solana` | Base58, canonical SIWS message builder, RPC client. |
-| `packages/ui` | OpenDesign design tokens. |
+| `packages/ui` | OpenDesign design tokens: colours, spacing, radius, font families (Geist / Inter / Geist Mono) and the text ramp. |
+| `branding/` | Aegis brand system: guidelines, master SVGs, icon sources and the generator script. |
 
 ## How the integrations work
 
@@ -88,7 +101,10 @@ top-pool data (`/onchain/networks/solana/tokens/{mint}?include=top_pools`),
 top holders, and — as a labelled fallback when the public RPC rejects
 token-account queries — wallet balances (`/onchain/wallets/{addr}/balances`,
 whose payload carries `balance_raw`, decimals and USD values). Responses are
-cached 30s; 401/429 surface truthfully (never fabricate prices). **Key
+cached 30s; 401/429 surface truthfully (never fabricate prices). Token
+icons come from onchain `tokens/multi` (`image_url`); without a key the
+backend uses the public GeckoTerminal API, which serves the same data.
+Icons are cached 24 h per mint. **Key
 validation finding:** CoinGecko pool payloads expose USD depth
 (`reserve_in_usd`) but not raw token reserves, fees are sometimes `null`,
 and top pools are often concentrated-liquidity — so live *model* estimates
@@ -134,7 +150,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ## Build & test
 
 ```bash
-npx vitest run packages/risk-engine apps/api                     # 31 tests
+npx vitest run packages/risk-engine apps/api                     # 34 tests (13 risk-engine + 21 API)
 npx tsc --noEmit -p apps/api/tsconfig.json
 npx tsc --noEmit -p apps/mobile/tsconfig.json
 cd apps/mobile/android && ./gradlew :app:assembleRelease         # release-signed via env (docs/release/signing.md)
@@ -143,7 +159,9 @@ cd apps/mobile/android && ./gradlew :app:assembleRelease         # release-signe
 ## Screenshots & demo
 
 Actual running-app screenshots: `docs/testing/screenshots/` (incl.
-SIWS-verified wallet screen and small-screen captures). 60–90s demo script:
+SIWS-verified wallet screen and small-screen captures). **These were taken
+before the Aegis rebrand and UI refresh;** they show the old name and
+styling and need to be retaken. 60–90s demo script:
 `docs/release/demo-script.md`. Record with `docs/release/demo-checklist.md`.
 
 ## Configuration
@@ -167,6 +185,11 @@ the APK** (byte-scan verified).
   may spin down when idle; see `docs/release/deployment.md`). Release APK is
   signed with a locally generated key kept outside the repo
   (`docs/release/signing.md`) and embeds the deployed API URL.
+- The rebrand, UI refresh and token icons are **not committed yet**. The
+  deployed backend therefore does not return `logoUrl`, and the current
+  release APK was built before the token-icon change. See
+  `docs/release/status-report.md`.
 
-Full evidence: `docs/testing/post-mvp-audit.md`,
+Current status: `docs/release/status-report.md`. Full evidence:
+`docs/testing/post-mvp-audit.md`,
 `docs/testing/hackathon-readiness.md`, `docs/release/submission-report.md`.

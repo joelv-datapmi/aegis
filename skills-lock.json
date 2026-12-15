@@ -203,6 +203,13 @@
       "source": "solana-mobile/solana-mobile-skills",
       "sourceType": "github"
     },
+    "interaction-design": {
+      "commit": "ec7a90c03fcb6a453bf79e14de611b23d04c1c53",
+      "computedHash": "584caf0ce8817a4b93ec9d253d3d36e67d2ea3d137764653652caba89002c47d",
+      "skillPath": "plugins/ui-design/skills/interaction-design/SKILL.md",
+      "source": "wshobson/agents",
+      "sourceType": "github"
+    },
     "seeker-connect": {
       "commit": "5e9958b71a0dd54904eeafc429ac176bf574108d",
       "computedHash": "256e2fe055781d9c8352443e266d197f9d254f278128baec46dd14c30f1c0fc1",

@@ -1,63 +1,71 @@
-# ripcord-scaffold
+# Aegis — mobile app
 
-This is an [Expo](https://expo.dev) development-client app template for Solana Mobile wallets. It uses
-[@solana/kit](https://www.solanakit.com/) and [@wallet-ui/react-native-kit](https://wallet-ui.dev/) to connect to a
-mobile wallet, read account state, and run example wallet actions.
+The Aegis Android app: Expo / React Native, built on the official
+`solana-mobile create --template expo-kit-wallet` scaffold. It shows paper
+market value, a model exit estimate and a live Jupiter quote side by side,
+and signs only in the user's wallet. See the root `README.md` for the
+product overview.
 
-## Technologies
+Package id `com.ripcord.app` and scheme `ripcord://` keep the old product
+name on purpose (see `docs/development/README.md`, "Naming").
 
-- [@solana/kit](https://www.solanakit.com/)
-- [@wallet-ui/react-native-kit](https://wallet-ui.dev/)
-- [Expo](https://expo.dev)
-- [HeroUI Native](https://heroui.com/docs/native)
-- [Uniwind](https://uniwind.dev/) (Tailwind CSS for React Native)
+## Stack
 
-## Included wallet flows
+- [Expo](https://expo.dev) dev client + Expo Router (not Expo Go: the app
+  uses native modules).
+- [@solana/kit](https://www.solanakit.com/) and
+  [@wallet-ui/react-native-kit](https://wallet-ui.dev/) for Mobile Wallet
+  Adapter and Sign-In-with-Solana.
+- TanStack Query for API data.
+- Geist, Inter and Geist Mono via `@expo-google-fonts/*`.
+- Tokens and text styles from `@ripcord/ui`; API schemas from
+  `@ripcord/contracts`.
 
-- Connect and disconnect a mobile wallet.
-- Read the connected account balance and recent activity for the selected cluster.
-- Show the connected wallet's primary `.skr` domain and a "Seeker verified" badge when it holds a Seeker Genesis Token.
-- Sign a message with the connected account.
-- Sign a memo transaction.
-- Sign a Solana Sign-In payload.
-- Sign and submit a memo transaction after checking the connected account can pay the transaction fee.
+## Layout
 
-## Get started
+| Path | What |
+|---|---|
+| `src/app/` | Expo Router routes. Thin re-exports; `_layout.tsx` loads fonts, plays the animated splash, and switches between the onboarding and main stacks. |
+| `src/features/ripcord/` | Aegis screens, demo data, API client (`api.ts`), app state (`store.tsx`). |
+| `src/components/ripcord/` | UI kit (`ui.tsx`), brand mark, animated splash, number formatting. |
+| `src/features/{wallet,cluster,settings,tools,...}` | Scaffold features: wallet connection, cluster selection, QA wallet actions. |
+| `assets/images/` | App icons and splash symbol, copied from `branding/icons/`. |
 
-1. Install dependencies.
+## Run
 
-   ```bash
-   npm install
-   ```
+From the repo root:
 
-2. Build and run the Android development client.
+```bash
+pnpm install
+pnpm dev:api            # backend on :3000 (emulator: http://10.0.2.2:3000)
+```
 
-   ```bash
-   npm run android
-   ```
+Then from `apps/mobile`:
 
-This template depends on native modules and `expo-dev-client`, so use a development build instead of Expo Go.
+```bash
+npx expo prebuild -p android          # only if apps/mobile/android is missing
+cd android && ./gradlew :app:assembleDebug -x lint -PreactNativeArchitectures=x86_64
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+cd .. && npx expo start --dev-client --port 8081
+```
 
-You can start developing by editing the files inside the `src` directory. Expo Router routes live in `src/app`, and
-feature code lives in `src/features`.
+Set `EXPO_PUBLIC_API_URL` (public value only, never a secret) to point at
+another backend. It is inlined at bundle time; the default is
+`http://10.0.2.2:3000`. Release builds: `docs/release/signing.md`.
 
 ## Wallet and network notes
 
-- Devnet and Testnet have default RPC URLs. Localhost and Mainnet are disabled until you add an RPC URL in
-  Settings > Cluster.
-- The `.skr` domain and Seeker Genesis Token lookups always read from mainnet through the public
-  `https://api.mainnet-beta.solana.com` RPC, whichever cluster is selected.
-- The app asks the selected mobile wallet to approve connection, message signing, sign-in, transaction signing, and
-  transaction submission requests.
-- The sign-and-send demo creates a Memo Program transaction with the text entered in the app. It checks the wallet
-  balance for the estimated fee before submitting.
+- Devnet and Testnet have default RPC URLs. Localhost and Mainnet are
+  disabled until you add an RPC URL in Settings > Cluster.
+- The `.skr` domain and Seeker Genesis Token lookups always read from
+  mainnet through the public `https://api.mainnet-beta.solana.com` RPC.
+- Every wallet action (connect, sign-in, sign, send) is approved in the
+  selected mobile wallet. Aegis never signs on the user's behalf.
+- The Tools screen keeps the scaffold's QA actions: sign a message, sign a
+  memo transaction, sign a SIWS payload, sign and send a memo.
 
-## Learn more
+## Checks
 
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Solana documentation](https://solana.com/docs): Learn how to build on Solana.
-- [Solana Kit documentation](https://www.solanakit.com/): Learn how to use the JavaScript SDK for Solana.
-- [Uniwind documentation](https://uniwind.dev/): Learn how to style your app with Tailwind CSS.
-- [Wallet UI documentation](https://wallet-ui.dev/): Learn how to build wallet-enabled Solana apps on web and mobile.
+```bash
+npx tsc --noEmit
+```

@@ -20,6 +20,14 @@ secrets). Default in code is `http://10.0.2.2:3000`.
 3. Start Metro (`npx expo start --dev-client --port 8081` in `apps/mobile`)
    and select the discovered server in the dev-client launcher.
 
+## Naming
+
+The product is **Aegis**. Use that name in anything a user sees (UI copy,
+SIWS statement, store listing). Keep the technical identifiers unchanged:
+`com.ripcord.app`, `ripcord://`, `ripcord.app`, `@ripcord/*`, the
+`ripcord-mobile` workspace name, and the `RIPCORD_*` signing env vars.
+See `docs/release/signing.md` for why.
+
 ## Conventions
 
 - Token amounts/fees/USD math: bigint/decimal-string only
@@ -27,6 +35,12 @@ secrets). Default in code is `http://10.0.2.2:3000`.
 - New API fields go through `packages/contracts` zod schemas first.
 - Demo fixtures (`demo-data.ts`, `apps/api/src/demo.ts`) must stay labelled
   demo and numerically identical to the OpenDesign sample.
+- Text styles come from `text` and `fonts` in `@ripcord/ui`; do not set
+  `fontWeight` on custom fonts (Android ignores it). Money and amounts use
+  the `value*` styles and the formatters in
+  `apps/mobile/src/components/ripcord/format.ts`.
+- Brand assets are generated: edit `branding/source/build.py`, not the
+  exported SVG/PNG files.
 - Screens live in `apps/mobile/src/features/ripcord/`; routes in
   `apps/mobile/src/app/` are thin re-exports. The root route (`/`) is
   `src/app/index.tsx`, which redirects to `/onboarding` or `/overview`.

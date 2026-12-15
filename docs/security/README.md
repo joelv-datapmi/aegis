@@ -1,10 +1,15 @@
 # Security notes
 
-- **Custody:** Ripcord never holds keys. The mobile wallet (MWA) signs; the
+- **Custody:** Aegis never holds keys. The mobile wallet (MWA) signs; the
   backend only builds unsigned Jupiter transactions. Emergency Exit requires a
   hold-to-approve gesture and shows the quote values before signing.
 - **Secrets:** `COINGECKO_API_KEY` / `JUPITER_API_KEY` are backend-only
   (`.env.example`). Mobile bundles only `EXPO_PUBLIC_API_URL`.
+- **Third-party calls:** the backend calls CoinGecko, Jupiter, Solana RPC
+  and, without a CoinGecko key, the public GeckoTerminal API (token mint
+  addresses only, for icons). The mobile app loads token icon images
+  directly from the `https://` URLs the API returns, so the image host
+  sees the device's IP address.
 - **SIWS:** Server-issued nonce is single-use with a 5-minute expiry
   (`apps/api/src/auth.ts`). Verify enforces the expected domain
   (`SIWS_DOMAIN`, default `ripcord.app`) and the exact issued statement,
@@ -23,5 +28,10 @@
 - **Data honesty:** missing depth/price → `null` + `partial`, never zero.
   Demo data is labelled everywhere and never served as live data.
 - **Known limits:** in-memory rate-limit buckets, nonce/session stores, and
-  provider caches are per-process. CORS is `*` for local development; scope
-  `origin` before exposing the API publicly.
+  provider caches are per-process. CORS is `*`, including on the deployed
+  Render service; scope `origin` before wider public use.
+- **Signing key:** the release keystore lives outside the repo
+  (`~/.android/`). It is still `CN=Ripcord` after the rebrand, on purpose:
+  see `docs/release/signing.md`. Back it up offline.
+- **Key rotation:** the CoinGecko key was once pasted into a chat
+  transcript. Rotate it if that transcript is shared.

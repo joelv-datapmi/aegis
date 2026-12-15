@@ -1,5 +1,5 @@
 /**
- * Ripcord exit-risk engine.
+ * Aegis exit-risk engine.
  * Pure bigint / decimal-string math. No floats touch token amounts, fees or USD values.
  * Pool model: constant-product sell with fee, x*y=k — an approximation, labelled as such.
  */

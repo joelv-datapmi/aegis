@@ -15,8 +15,8 @@
     "start": "expo start",
     "web": "expo start --web"
   },
-  "displayName": "Ripcord",
-  "description": "Ripcord \u2014 Know your real exit value. Solana wallet exit-risk intelligence.",
+  "displayName": "Aegis",
+  "description": "Aegis — Know your real exit value. Solana wallet exit-risk intelligence.",
   "usecase": "Mobile",
   "keywords": [
     "expo",
@@ -31,9 +31,17 @@
   "main": "./index.js",
   "version": "1.0.0",
   "dependencies": {
+    "@expo-google-fonts/geist": "^0.4.2",
+    "@expo-google-fonts/geist-mono": "^0.4.3",
+    "@expo-google-fonts/inter": "^0.4.3",
     "@expo/metro-runtime": "~58.0.15",
     "@expo/vector-icons": "^15.0.2",
     "@nanostores/react": "^1.1.0",
+    "@ripcord/config": "workspace:*",
+    "@ripcord/contracts": "workspace:*",
+    "@ripcord/risk-engine": "workspace:*",
+    "@ripcord/solana": "workspace:*",
+    "@ripcord/ui": "workspace:*",
     "@solana-mobile/skr-domain": "^1.1.1",
     "@solana-mobile/skr-genesis-token": "^1.0.1",
     "@solana-program/memo": "^0.15.0",
@@ -68,12 +76,7 @@
     "tailwind-merge": "^3.4.0",
     "tailwind-variants": "^3.2.2",
     "tailwindcss": "~4.1.16",
-    "uniwind": "^1.7.0",
-    "@ripcord/contracts": "workspace:*",
-    "@ripcord/risk-engine": "workspace:*",
-    "@ripcord/solana": "workspace:*",
-    "@ripcord/ui": "workspace:*",
-    "@ripcord/config": "workspace:*"
+    "uniwind": "^1.7.0"
   },
   "devDependencies": {
     "@types/react": "~19.3.0",

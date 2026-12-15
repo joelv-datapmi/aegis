@@ -11,3 +11,4 @@ keystore.properties
 ripcord-signing.env
 .turbo/
 coverage/
+__pycache__/

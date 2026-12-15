@@ -42,7 +42,7 @@ function fallbackFetch() {
   }) as unknown as typeof fetch;
 }
 
-describe('ripcord api', () => {
+describe('aegis api', () => {
   it('health', async () => {
     const app = createApp({}, { fetchFn: mockFetch() });
     const res = await app.request('/health');
@@ -64,6 +64,40 @@ describe('ripcord api', () => {
     const body = await res.json() as { source: string; positions: Array<{ estimatedExitUsd: unknown; source: string }> };
     expect(body.source).toBe('live');
     expect(body.positions[0].estimatedExitUsd).toBeNull();
+  });
+  it('live portfolio attaches token icons from onchain tokens/multi (keyless: GeckoTerminal)', async () => {
+    const SOL = 'So11111111111111111111111111111111111111112';
+    const base = mockFetch() as unknown as (u: string | URL, i?: RequestInit) => Promise<Response>;
+    const fetchFn = vi.fn(async (url: string | URL, init?: RequestInit) => {
+      const u = String(url);
+      if (u.startsWith('https://api.geckoterminal.com/api/v2/networks/solana/tokens/multi/')) {
+        expect(u).toContain(SOL);
+        return new Response(JSON.stringify({ data: [{ attributes: { address: SOL, image_url: 'https://coin-images.coingecko.com/coins/images/21629/large/solana.jpg' } }] }), { status: 200 });
+      }
+      return base(url, init);
+    }) as unknown as typeof fetch;
+    const app = createApp({}, { fetchFn });
+    const body = await (await app.request(`/v1/wallets/${WALLET}/portfolio`)).json() as { positions: Array<{ mint: string; logoUrl?: string | null }> };
+    expect(body.positions.every((p) => p.mint !== SOL || p.logoUrl === 'https://coin-images.coingecko.com/coins/images/21629/large/solana.jpg')).toBe(true);
+    expect(body.positions.some((p) => p.logoUrl)).toBe(true);
+  });
+  it('token icons: placeholder images become null and a failed icon call never fails the portfolio', async () => {
+    const base = mockFetch() as unknown as (u: string | URL, i?: RequestInit) => Promise<Response>;
+    const placeholder = vi.fn(async (url: string | URL, init?: RequestInit) => {
+      if (String(url).includes('/tokens/multi/')) return new Response(JSON.stringify({ data: [{ attributes: { address: 'So11111111111111111111111111111111111111112', image_url: 'missing.png' } }] }), { status: 200 });
+      return base(url, init);
+    }) as unknown as typeof fetch;
+    const b1 = await (await createApp({}, { fetchFn: placeholder }).request(`/v1/wallets/${WALLET}/portfolio`)).json() as { positions: Array<{ logoUrl?: string | null }> };
+    expect(b1.positions.every((p) => p.logoUrl === null)).toBe(true);
+    const failing = vi.fn(async (url: string | URL, init?: RequestInit) => {
+      if (String(url).includes('/tokens/multi/')) return new Response('{}', { status: 500 });
+      return base(url, init);
+    }) as unknown as typeof fetch;
+    const res = await createApp({}, { fetchFn: failing }).request(`/v1/wallets/${WALLET}/portfolio`);
+    expect(res.status).toBe(200);
+    const b2 = await res.json() as { warnings: string[]; positions: unknown[] };
+    expect(b2.positions.length).toBeGreaterThan(0);
+    expect(b2.warnings).toContain('Token icons unavailable; tickers shown instead.');
   });
   it('exit-quote proxies Jupiter and labels source', async () => {
     const app = createApp({}, { fetchFn: mockFetch() });
@@ -89,11 +123,11 @@ describe('ripcord api', () => {
     const nonceRes = await app.request('/v1/auth/nonce', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ address }) });
     const { nonce, issuedAt, expirationTime } = await nonceRes.json() as { nonce: string; issuedAt: string; expirationTime: string };
     const msg = [
-      'ripcord.app wants you to sign in with your Solana account:', address, '', 'Sign in to Ripcord to link your Solana wallet for exit-risk reads.', '',
+      'ripcord.app wants you to sign in with your Solana account:', address, '', 'Sign in to Aegis to link your Solana wallet for exit-risk reads.', '',
       'URI: ripcord://', 'Version: 1', 'Chain ID: solana:mainnet-beta', `Nonce: ${nonce}`, `Issued At: ${issuedAt}`, `Expiration Time: ${expirationTime}`,
     ].join('\n');
     const sig = sign(null, Buffer.from(msg), privateKey).toString('base64');
-    const payload = { address, domain: 'ripcord.app', uri: 'ripcord://', statement: 'Sign in to Ripcord to link your Solana wallet for exit-risk reads.', version: '1', chainId: 'solana:mainnet-beta', nonce, issuedAt, expirationTime, signatureBase64: sig };
+    const payload = { address, domain: 'ripcord.app', uri: 'ripcord://', statement: 'Sign in to Aegis to link your Solana wallet for exit-risk reads.', version: '1', chainId: 'solana:mainnet-beta', nonce, issuedAt, expirationTime, signatureBase64: sig };
     const ok = await app.request('/v1/auth/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
     expect(ok.status).toBe(200);
     const replay = await app.request('/v1/auth/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
@@ -142,12 +176,12 @@ describe('ripcord api', () => {
     const { nonce, issuedAt, expirationTime } = await (await app.request('/v1/auth/nonce', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ address }) })).json() as { nonce: string; issuedAt: string; expirationTime: string };
     const extras = { notBefore: issuedAt, requestId: 'req-123', resources: ['ripcord://wallet'] };
     const msg = [
-      'ripcord.app wants you to sign in with your Solana account:', address, '', 'Sign in to Ripcord to link your Solana wallet for exit-risk reads.', '',
+      'ripcord.app wants you to sign in with your Solana account:', address, '', 'Sign in to Aegis to link your Solana wallet for exit-risk reads.', '',
       'URI: ripcord://', 'Version: 1', 'Chain ID: solana:mainnet-beta', `Nonce: ${nonce}`, `Issued At: ${issuedAt}`, `Expiration Time: ${expirationTime}`,
       `Not Before: ${issuedAt}`, 'Request ID: req-123', 'Resources:', '- ripcord://wallet',
     ].join('\n');
     const sig = sign(null, Buffer.from(msg), privateKey).toString('base64');
-    const payload = { address, domain: 'ripcord.app', uri: 'ripcord://', statement: 'Sign in to Ripcord to link your Solana wallet for exit-risk reads.', version: '1', chainId: 'solana:mainnet-beta', nonce, issuedAt, expirationTime, ...extras, signatureBase64: sig };
+    const payload = { address, domain: 'ripcord.app', uri: 'ripcord://', statement: 'Sign in to Aegis to link your Solana wallet for exit-risk reads.', version: '1', chainId: 'solana:mainnet-beta', nonce, issuedAt, expirationTime, ...extras, signatureBase64: sig };
     const ok = await app.request('/v1/auth/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
     expect(ok.status).toBe(200);
   });
@@ -197,12 +231,12 @@ describe('ripcord api', () => {
     const app = createApp({ SIWS_DOMAIN: 'ripcord.app' }, { fetchFn: mockFetch() });
     const { nonce, issuedAt, expirationTime } = await (await app.request('/v1/auth/nonce', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ address }) })).json() as { nonce: string; issuedAt: string; expirationTime: string };
     const msg = [
-      'ripcord.app wants you to sign in with your Solana account:', address, '', 'Sign in to Ripcord to link your Solana wallet for exit-risk reads.', '',
+      'ripcord.app wants you to sign in with your Solana account:', address, '', 'Sign in to Aegis to link your Solana wallet for exit-risk reads.', '',
       'URI: ripcord://', 'Version: 1', 'Chain ID: solana:mainnet-beta', `Nonce: ${nonce}`, `Issued At: ${issuedAt}`, `Expiration Time: ${expirationTime}`,
     ].join('\n');
     const good = Buffer.from(sign(null, Buffer.from(msg), privateKey));
     good[0] ^= 0xff; // tamper one byte -> invalid signature
-    const payload = { address, domain: 'ripcord.app', uri: 'ripcord://', statement: 'Sign in to Ripcord to link your Solana wallet for exit-risk reads.', version: '1', chainId: 'solana:mainnet-beta', nonce, issuedAt, expirationTime, signatureBase64: good.toString('base64') };
+    const payload = { address, domain: 'ripcord.app', uri: 'ripcord://', statement: 'Sign in to Aegis to link your Solana wallet for exit-risk reads.', version: '1', chainId: 'solana:mainnet-beta', nonce, issuedAt, expirationTime, signatureBase64: good.toString('base64') };
     const res = await app.request('/v1/auth/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
     expect(res.status).toBe(401);
   });

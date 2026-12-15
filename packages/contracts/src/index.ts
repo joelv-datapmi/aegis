@@ -20,6 +20,8 @@ export const positionSchema = z.object({
   priceImpactPct: z.string().nullable(),
   liquidityUsd: z.string().nullable(),
   primaryPool: z.string().nullable(),
+  /** Token icon URL from CoinGecko onchain token data. Absent or null: the client shows the ticker badge. */
+  logoUrl: z.string().url().nullable().optional(),
   riskLevel: riskLevelSchema,
   source: z.enum(['live', 'demo']),
   sampledAt: z.string(),

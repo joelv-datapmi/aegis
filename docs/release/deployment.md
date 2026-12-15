@@ -17,6 +17,13 @@ artefact, locally verified before deployment:
   `/v1/tokens/:mint/exit-quote` (Jupiter live), `/v1/wallets/:addr/portfolio`
   (live, Analyst fallback) all 200.
 
+**Not yet deployed:** the token-icon change (`logoUrl`) and the Aegis
+SIWS statement. Render deploys from git, so commit and push, then confirm
+the deploy ran (auto-deploy did not fire on the first push). After the
+deploy, the SIWS statement reads "Sign in to Aegis…". The mobile app
+signs whatever statement the server's nonce response carries, so older
+and newer app builds both keep working across the deploy.
+
 ## Deploy (once hosting credentials exist)
 
 Any Node-24 container host works (Fly.io / Railway / Render / a VPS with

@@ -8,7 +8,7 @@ import {
 } from '@ripcord/contracts';
 import { estimateExit, dec, dAdd, dMul, dToString, rawToDecimal, parseRaw } from '@ripcord/risk-engine';
 
-export const SIWS_STATEMENT = 'Sign in to Ripcord to link your Solana wallet for exit-risk reads.';
+export const SIWS_STATEMENT = 'Sign in to Aegis to link your Solana wallet for exit-risk reads.';
 import { buildSiwsMessage, createHttpSolanaRpc, isSolanaAddress } from '@ripcord/solana';
 import { CoingeckoClient, JupiterClient, ProviderError, type Env } from './providers.js';
 import { demoAlerts, demoLiquiditySeries, demoPortfolio, demoWhales } from './demo.js';
@@ -126,6 +126,11 @@ export function createApp(env: Env = process.env as Env, deps?: { fetchFn?: type
         methodology: 'Native SOL balance via RPC; exit estimate requires a live Jupiter quote.',
       });
     }
+    // Token icons are cosmetic: a failure here never fails the portfolio.
+    try {
+      const logos = await cg.tokenLogos('solana', positions.flatMap((p) => (p.mint ? [p.mint] : [])));
+      for (const p of positions) if (p.mint) p.logoUrl = logos.get(p.mint) ?? null;
+    } catch { warnings.push('Token icons unavailable; tickers shown instead.'); }
     const known = positions.filter((p) => p.marketValueUsd !== null);
     const total = known.length ? dToString(known.reduce((a, p) => dAdd(a, dec(p.marketValueUsd as string)), dec('0'))) : null;
     return {
@@ -226,7 +231,7 @@ export function createApp(env: Env = process.env as Env, deps?: { fetchFn?: type
           routeLabel: Array.isArray(quote.routePlan) ? (quote.routePlan as Array<{ swapInfo?: { label?: string } }>).map((s) => s.swapInfo?.label ?? '?').join(' → ') : null,
           slippageBps: parsed.data.slippageBps, fetchedAt: new Date(now).toISOString(), expiresAt: new Date(now + 30_000).toISOString(), quoteResponse: quote,
         },
-        instruction: 'Review in wallet, sign explicitly, then submit. Ripcord never signs or submits for the user.',
+        instruction: 'Review in wallet, sign explicitly, then submit. Aegis never signs or submits for the user.',
       });
     } catch (e) { return providerErr(c, e); }
   });

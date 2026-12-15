@@ -1,5 +1,8 @@
 # Post-MVP audit — 2026-12-15
 
+> **Historical snapshot.** This audit planned the post-MVP validation pass; its findings were addressed in `docs/testing/hackathon-readiness.md`. It is kept as evidence and is not
+> updated. For the current state, read `docs/release/status-report.md`.
+
 Method: read `docs/release/final-report.md` and all `docs/*`, then re-verified
 claims against source and by re-running tests (2026-12-15). Report claims were
 treated as untrusted until checked. Baseline re-run: **23/23 vitest pass**,

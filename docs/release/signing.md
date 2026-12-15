@@ -1,5 +1,11 @@
 # Android release signing
 
+> **Rebrand note (Aegis).** The product is now named Aegis. The signing
+> identifiers below still use the old name on purpose: the env vars
+> (`RIPCORD_*`), the keystore file, the alias `ripcord`, and the certificate
+> subject `CN=Ripcord`. A Play-installed app can only be updated with the same
+> key, so the keystore and certificate are unchanged. Do not rename them.
+
 ## Current state (verified 2026-12-15, submission sprint)
 
 `apps/mobile/android/app/build.gradle` now has an env-based `release`

@@ -76,6 +76,46 @@ export class CoingeckoClient {
     }
     return out;
   }
+  private logoCache = new TtlCache<string | null>(24 * 60 * 60_000);
+  /**
+   * Token icon URLs by mint, from onchain "tokens/multi" data (`attributes.image_url`).
+   * Up to 30 addresses per call (50 on Analyst). Keyless CoinGecko cannot call /onchain (401),
+   * so keyless uses the public GeckoTerminal API, which serves the same data.
+   * Hits and misses are cached per mint for 24 h. Missing tokens or placeholder images map to null.
+   */
+  async tokenLogos(network: string, mints: string[]): Promise<Map<string, string | null>> {
+    const out = new Map<string, string | null>();
+    const todo: string[] = [];
+    for (const m of new Set(mints)) {
+      const c = this.logoCache.get(`${network}:${m}`);
+      if (c !== undefined) out.set(m, c); else todo.push(m);
+    }
+    const batch = this.env.COINGECKO_PLAN === 'analyst' && this.env.COINGECKO_API_KEY ? 50 : 30;
+    for (let i = 0; i < todo.length && i < 150; i += batch) {
+      const chunk = todo.slice(i, i + batch);
+      const path = `/networks/${network}/tokens/multi/${chunk.join(',')}`;
+      const json = (this.env.COINGECKO_API_KEY ? await this.getJson(`/onchain${path}`) : await this.geckoTerminalJson(path)) as {
+        data?: { attributes?: { address?: string; image_url?: string | null } }[];
+      };
+      const found = new Map<string, string | null>();
+      for (const t of json.data ?? []) {
+        const addr = t.attributes?.address;
+        const url = t.attributes?.image_url;
+        if (typeof addr === 'string') found.set(addr, typeof url === 'string' && /^https:\/\//.test(url) && !/missing/i.test(url) ? url : null);
+      }
+      for (const m of chunk) {
+        const v = found.get(m) ?? null;
+        out.set(m, v);
+        this.logoCache.set(`${network}:${m}`, v);
+      }
+    }
+    return out;
+  }
+  private async geckoTerminalJson(path: string): Promise<unknown> {
+    const res = await this.fetchFn(`https://api.geckoterminal.com/api/v2${path}`, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(15_000) });
+    if (!res.ok) throw new ProviderError('GECKOTERMINAL_ERROR', `GeckoTerminal ${path.split('/multi/')[0]} HTTP ${res.status}`, res.status >= 500 ? 502 : res.status);
+    return res.json();
+  }
   /** Wallet balances: Analyst+ endpoint. NOTE: launch networks were EVM (Sep 2026 changelog); Solana support must be verified with the account's plan before relying on it. Caller falls back to Solana RPC. */
   async walletBalances(address: string): Promise<unknown> {
     return this.getJson(`/onchain/wallets/${address}/balances?networks=solana`);

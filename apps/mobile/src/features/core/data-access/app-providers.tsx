@@ -11,7 +11,7 @@ import { createClusterProps } from '@/features/cluster/data-access/create-cluste
 import { ShellUiThemeStatusBar } from '@/features/shell/ui/shell-ui-theme-status-bar'
 
 // URI needs an authority segment: Fake Wallet's trust check crashes on 'ripcord://' (URI.create "Expected authority").
-const identity: AppIdentity = { name: 'Ripcord', uri: 'ripcord://app' }
+const identity: AppIdentity = { name: 'Aegis', uri: 'ripcord://app' }
 const queryClient = new QueryClient()
 const clusterConfig = createClusterProps()
 

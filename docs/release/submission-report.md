@@ -1,7 +1,14 @@
-# Ripcord — submission report (final quality gate)
+# Aegis — submission report (final quality gate)
 
 Date: 2026-12-15. Evidence-first: every "verified" claim below was executed
 in this workspace during the submission sprint.
+
+> **Update (2026-12-15, evening).** This report describes the build as of
+> commit `c8006b5`, before the Aegis rebrand. That APK (SHA-256
+> `473d16d0…`) is kept at
+> `apps/mobile/android/app/build/outputs/apk/release-pre-aegis/`. A newer
+> Aegis release APK has since been built, and the test count is now 34.
+> For the current state, read `docs/release/status-report.md`.
 
 ## 1. Final APK
 

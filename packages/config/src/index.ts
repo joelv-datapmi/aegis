@@ -1,6 +1,6 @@
 /** Shared public config (no secrets). Provider keys exist only in apps/api env. */
 export const APP = {
-  name: 'Ripcord',
+  name: 'Aegis',
   tagline: 'Know your real exit value.',
   bundleId: 'com.ripcord.app',
   scheme: 'ripcord',

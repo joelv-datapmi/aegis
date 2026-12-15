@@ -1,27 +1,27 @@
 import { Ionicons } from '@expo/vector-icons';
-import { colors, radius, spacing } from '@ripcord/ui';
+import { colors, radius, spacing, text } from '@ripcord/ui';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useMobileWallet } from '@wallet-ui/react-native-kit';
-import { PrimaryButton, Screen, StateBanner } from '@/components/ripcord/ui';
+import { Button, CompareBar, GapCallout, Note, Pill, Screen, StateBanner, Wordmark } from '@/components/ripcord/ui';
 import { useRc } from './store';
 
 const STEPS = [
   {
+    kicker: 'Exit intelligence for Solana',
     title: "Your portfolio's real exit value.",
-    copy: 'Ripcord reads liquidity, route depth and holder activity so you know what your positions are worth when you actually sell — not just what the market says.',
-    visual: 'spread' as const,
+    copy: 'Aegis reads liquidity, route depth and holder activity to show what your positions are worth when you actually sell — not just what the market says.',
   },
   {
+    kicker: 'Why it matters',
     title: "The price you see isn't the cash you get.",
     copy: 'Selling moves the pool. The larger your position against available liquidity, the further your realised value drifts from the quoted price.',
-    visual: 'gap' as const,
   },
   {
+    kicker: 'Get started',
     title: 'See your exit before you need it.',
-    copy: 'Connect a watch-only wallet, or explore the full product with illustrative portfolio data.',
-    visual: 'wallets' as const,
+    copy: 'Connect a wallet for read-only access, or explore the full product with an illustrative portfolio.',
   },
 ];
 
@@ -42,107 +42,120 @@ export function OnboardingScreen() {
   function next() { if (!last) setStep(step + 1); else enterDemo(); }
 
   return (
-    <Screen scroll={false}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 8 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <View style={{ width: 26, height: 26, borderRadius: 7, backgroundColor: colors.signal, alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name="exit-outline" size={15} color={colors.signalInk} />
+    <Screen
+      footer={
+        <View style={{ gap: spacing.s3 }}>
+          <View style={{ flexDirection: 'row', gap: 6, justifyContent: 'center', marginBottom: spacing.s1 }} accessibilityRole="tablist" accessibilityLabel="Onboarding steps">
+            {STEPS.map((_, i) => (
+              <Pressable key={i} accessibilityRole="tab" accessibilityState={{ selected: i === step }} accessibilityLabel={`Step ${i + 1} of ${STEPS.length}`} hitSlop={12} onPress={() => setStep(i)}>
+                <View style={{ width: i === step ? 22 : 6, height: 6, borderRadius: 99, backgroundColor: i === step ? colors.signal : colors.line2 }} />
+              </Pressable>
+            ))}
           </View>
-          <Text style={{ fontSize: 14, fontWeight: '700', color: colors.ink }}>Ripcord</Text>
-          <Text style={{ fontSize: 10, fontFamily: 'monospace', color: colors.ink4 }}>· Solana exit intelligence</Text>
+          {last ? (
+            <>
+              <Button title="Connect wallet" icon="link-outline" onPress={() => void connectWallet()} accessibilityHint="Opens your Solana wallet to approve read-only access" />
+              <Button title="Explore demo portfolio" variant="quiet" onPress={enterDemo} />
+            </>
+          ) : (
+            <>
+              <Button title={step === 1 ? 'See the signal' : 'Continue'} onPress={next} />
+              <Button title="Explore demo portfolio" variant="quiet" onPress={enterDemo} />
+            </>
+          )}
         </View>
-        {!last ? <Pressable accessibilityRole="button" hitSlop={10} onPress={enterDemo}><Text style={{ fontSize: 12, color: colors.ink3 }}>Skip</Text></Pressable> : <View style={{ width: 32 }} />}
-      </View>
-
-      <View style={{ flex: 1, paddingTop: 22 }}>
-        <Text style={{ fontSize: 34, lineHeight: 40, fontWeight: '600', color: colors.ink, letterSpacing: -0.5 }}>{STEPS[step].title}</Text>
-        <Text style={{ fontSize: 13, lineHeight: 20, color: colors.ink2, marginTop: 12, maxWidth: 330 }}>{STEPS[step].copy}</Text>
-        <View style={{ marginTop: 28 }}>
-          {step === 0 ? <SpreadVisual /> : step === 1 ? <GapVisual /> : <WalletChoices onConnect={() => void connectWallet()} onDemo={enterDemo} />}
-        </View>
-        {step < 2 ? <Text style={{ fontSize: 10.5, color: colors.ink4, marginTop: 10 }}>Illustrative example — not a quote.</Text> : null}
-      </View>
-
-      <View style={{ paddingBottom: 20, gap: 10 }}>
-        <View style={{ flexDirection: 'row', gap: 6, marginBottom: 6 }}>
-          {STEPS.map((_, i) => (
-            <Pressable key={i} accessibilityRole="button" accessibilityLabel={`Step ${i + 1}`} hitSlop={10} onPress={() => setStep(i)}>
-              <View style={{ width: i === step ? 20 : 6, height: 6, borderRadius: 99, backgroundColor: i === step ? colors.signal : colors.line2 }} />
-            </Pressable>
-          ))}
-        </View>
-        <PrimaryButton title={last ? 'Continue with demo' : step === 1 ? 'See the signal' : 'Explore demo'} onPress={next} />
+      }>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44 }}>
+        <Wordmark />
         {!last ? (
-          <Pressable accessibilityRole="button" onPress={enterDemo} style={{ alignItems: 'center', paddingVertical: 6 }}>
-            <Text style={{ fontSize: 12, color: colors.ink3 }}>Open demo portfolio</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Skip onboarding and open the demo" hitSlop={12} onPress={enterDemo} style={{ minHeight: 44, justifyContent: 'center' }}>
+            <Text style={[text.small, { color: colors.ink2 }]}>Skip</Text>
           </Pressable>
         ) : null}
-        <Text style={{ fontSize: 10, color: colors.ink4, textAlign: 'center', lineHeight: 15 }}>Illustrative data only. Exit estimates are model-based and do not guarantee execution.</Text>
+      </View>
+
+      <View style={{ marginTop: spacing.s6 }}>
+        <Text style={text.kicker}>{STEPS[step].kicker}</Text>
+        <Text style={[text.h1, { fontSize: 33, lineHeight: 37, marginTop: spacing.s3 }]} accessibilityRole="header">{STEPS[step].title}</Text>
+        <Text style={[text.lead, { marginTop: spacing.s3, maxWidth: 360 }]}>{STEPS[step].copy}</Text>
+      </View>
+
+      <View style={{ marginTop: spacing.s4 }}>
+        {step === 0 ? <SpreadVisual /> : step === 1 ? <GapVisual /> : <WalletChoices onConnect={() => void connectWallet()} />}
       </View>
     </Screen>
   );
 }
 
+function ExampleFrame({ children }: { children: React.ReactNode }) {
+  return (
+    <View style={{ borderWidth: 1, borderColor: colors.line, borderRadius: radius.md, padding: spacing.s4, backgroundColor: colors.surface, gap: spacing.s3 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Text style={text.micro}>Example position</Text>
+        <Pill label="Illustrative" />
+      </View>
+      {children}
+    </View>
+  );
+}
+
 function SpreadVisual() {
   return (
-    <View style={{ borderWidth: 1, borderColor: colors.line, borderRadius: radius.md, padding: 16, backgroundColor: colors.surface }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        <View><Text style={lbl}>Paper market value</Text><Text style={num}>$50,000</Text></View>
-        <View style={{ alignItems: 'flex-end' }}><Text style={lbl}>Estimated exit</Text><Text style={[num, { color: colors.signal }]}>$39,240</Text></View>
-      </View>
-      <View style={{ gap: 8, marginTop: 16 }}>
-        <View style={{ height: 10, borderRadius: 5, backgroundColor: colors.surface3, overflow: 'hidden' }}><View style={{ width: '100%', height: '100%', backgroundColor: colors.ink3 }} /></View>
-        <View style={{ height: 10, borderRadius: 5, backgroundColor: colors.surface3, overflow: 'hidden' }}><View style={{ width: '78.5%', height: '100%', backgroundColor: colors.signal }} /></View>
-      </View>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 12 }}>
-        <Text style={{ fontSize: 10, color: colors.ink4 }}>Exit gap</Text>
-        <Text style={{ fontSize: 12, fontFamily: 'monospace', color: colors.elev }}>−$10,760 · −21.5%</Text>
-      </View>
-    </View>
+    <ExampleFrame>
+      <CompareBar kind="market" label="Paper market value" value="$50,000.00" />
+      <CompareBar kind="exit" label="Estimated exit value" value="$39,240.00" ratio={0.785} valueColor={colors.signal} />
+      <GapCallout label="Exit gap · −21.5%" value="−$10,760.00" />
+    </ExampleFrame>
   );
 }
+
 function GapVisual() {
   return (
-    <View style={{ gap: 12 }}>
-      <View style={{ borderWidth: 1, borderColor: colors.line, borderRadius: radius.md, padding: 16, backgroundColor: colors.surface }}>
-        <Text style={lbl}>Paper market value</Text>
-        <Text style={num}>$50,000</Text>
-        <Text style={[lbl, { marginTop: 14 }]}>Estimated exit value</Text>
-        <Text style={[num, { color: colors.signal }]}>$39,240</Text>
-        <Text style={{ fontSize: 12, fontFamily: 'monospace', color: colors.elev, marginTop: 10 }}>−$10,760 · −21.5%</Text>
-      </View>
-      <StateBanner body="Impact scales with your size relative to pool depth. Routes can split, fail or expire before execution. Ripcord separates estimates from live, signable quotes." title="Market value ≠ exit value" />
+    <View style={{ gap: spacing.s3 }}>
+      <ExampleFrame>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: spacing.s3 }}>
+          <View>
+            <Text style={text.micro}>Paper value</Text>
+            <Text style={[text.valueMd, { marginTop: 6 }]}>$50,000</Text>
+          </View>
+          <Ionicons name="arrow-forward" size={16} color={colors.ink4} style={{ alignSelf: 'center' }} />
+          <View style={{ alignItems: 'flex-end' }}>
+            <Text style={text.micro}>Cash on exit</Text>
+            <Text style={[text.valueMd, { marginTop: 6, color: colors.signal }]}>$39,240</Text>
+          </View>
+        </View>
+        <Text style={[text.valueXs, { color: colors.crit, fontSize: 12 }]}>−$10,760 · −21.5% lost to pool depth</Text>
+      </ExampleFrame>
+      <StateBanner title="Market value ≠ exit value" body="Impact scales with your size relative to pool depth. Aegis keeps model estimates separate from live, signable quotes." />
     </View>
   );
 }
-function WalletChoices({ onConnect, onDemo }: { onConnect: () => void; onDemo: () => void }) {
+
+function WalletChoices({ onConnect }: { onConnect: () => void }) {
   const opts = [
-    { mark: 'S', name: 'Solana Seeker', sub: 'Native wallet · recommended', icon: 'phone-portrait-outline' as const },
-    { mark: 'P', name: 'Phantom', sub: 'Browser and mobile wallet', icon: 'wallet-outline' as const },
-    { mark: 'S', name: 'Solflare', sub: 'Hardware and mobile', icon: 'shield-outline' as const },
+    { name: 'Solana Seeker', sub: 'Native wallet · recommended', icon: 'phone-portrait-outline' as const },
+    { name: 'Phantom', sub: 'Mobile Wallet Adapter', icon: 'wallet-outline' as const },
+    { name: 'Solflare', sub: 'Mobile Wallet Adapter', icon: 'shield-outline' as const },
   ];
   return (
-    <View style={{ gap: 10 }}>
+    <View style={{ gap: spacing.s2 }}>
       {opts.map((o) => (
-        <Pressable key={o.name} accessibilityRole="button" onPress={onConnect} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 58, padding: 12, borderWidth: 1, borderColor: colors.lineStrong, borderRadius: radius.md, backgroundColor: colors.surface }, pressed ? { borderColor: colors.line2, backgroundColor: colors.surface2 } : null]}>
-          <View style={{ width: 34, height: 34, borderRadius: 9, backgroundColor: colors.surface3, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 11, fontFamily: 'monospace', color: colors.ink2 }}>{o.mark}</Text></View>
+        <Pressable key={o.name} accessibilityRole="button" accessibilityLabel={`Connect with ${o.name}`} onPress={onConnect} android_ripple={{ color: 'rgba(242,241,235,0.06)' }}
+          style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingHorizontal: 14, paddingVertical: 12, borderWidth: 1, borderColor: colors.line2, borderRadius: radius.md, backgroundColor: colors.surface }, pressed ? { backgroundColor: colors.surface2 } : null]}>
+          <View style={{ width: 36, height: 36, borderRadius: 10, borderWidth: 1, borderColor: colors.line2, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name={o.icon} size={17} color={colors.ink2} />
+          </View>
           <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 13, fontWeight: '500', color: colors.ink }}>{o.name}</Text>
-            <Text style={{ fontSize: 10, color: colors.ink3 }}>{o.sub}</Text>
+            <Text style={text.bodyStrong}>{o.name}</Text>
+            <Text style={[text.small, { fontSize: 11.5 }]}>{o.sub}</Text>
           </View>
           <Ionicons name="chevron-forward" size={16} color={colors.ink4} />
         </Pressable>
       ))}
-      <View style={{ flexDirection: 'row', gap: 8, marginTop: 6, padding: 12, borderWidth: 1, borderColor: colors.line, borderRadius: radius.sm, backgroundColor: colors.surface }}>
-        <Ionicons name="lock-closed-outline" size={15} color={colors.low} />
-        <Text style={{ flex: 1, fontSize: 11, lineHeight: 16, color: colors.ink3 }}><Text style={{ color: colors.ink2, fontWeight: '600' }}>Read-only by design. </Text>Ripcord never holds keys and cannot move funds. Signing happens in your wallet.</Text>
+      <View style={{ flexDirection: 'row', gap: 10, marginTop: spacing.s2, alignItems: 'flex-start' }}>
+        <Ionicons name="lock-closed-outline" size={15} color={colors.low} style={{ marginTop: 2 }} />
+        <Note style={{ flex: 1, color: colors.ink3 }}><Text style={{ color: colors.ink2, fontFamily: text.bodyStrong.fontFamily }}>Read-only by design. </Text>Aegis never holds keys and cannot move funds. Signing always happens in your wallet.</Note>
       </View>
-      <Pressable accessibilityRole="button" onPress={onDemo} style={{ alignItems: 'center', paddingVertical: 10 }}>
-        <Text style={{ fontSize: 13, fontWeight: '600', color: colors.signal }}>Explore demo</Text>
-      </Pressable>
     </View>
   );
 }
-const lbl = { fontSize: 8.5, fontFamily: 'monospace', letterSpacing: 0.8, color: colors.ink4 } as const;
-const num = { fontSize: 20, fontFamily: 'monospace', color: colors.ink, marginTop: 4 } as const;
-export const _sp7 = spacing;

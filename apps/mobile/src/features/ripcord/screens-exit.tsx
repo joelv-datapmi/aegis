@@ -1,18 +1,24 @@
-import { Ionicons } from '@expo/vector-icons';
-import { colors, spacing } from '@ripcord/ui';
+import { colors, spacing, text } from '@ripcord/ui';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
-import { BottomSheet, DefList, EmptyState, GhostButton, PrimaryButton, RiskBadge, Screen, SectionHead, StateBanner, TokenAvatar, TopBar, cardStyle, money, pct } from '@/components/ripcord/ui';
+import { Ionicons } from '@expo/vector-icons';
+import {
+  BottomSheet, Button, CompareBar, DataRow, EmptyState, GapCallout, Note, Pill, Readout, Screen, Section, StateBanner, TimelineItem, TokenAvatar,
+  TopBar, formatRaw, money, moneyCompact, pct, tokenAmount,
+  CoinGeckoAttribution,
+} from '@/components/ripcord/ui';
 import { fetchExitQuote } from './api';
 import { demoPositions } from './demo-data';
 import { useRc } from './store';
 import { usePortfolio } from './use-portfolio';
 
+const USDC_DECIMALS = 6; // exit-quote output mint defaults to USDC server-side
+
 export function ExitRealityScreen() {
   const { symbol = 'BONK' } = useLocalSearchParams<{ symbol: string }>();
   const router = useRouter();
-  const { mode, showToast } = useRc();
+  const { mode } = useRc();
   const q = usePortfolio();
   const p = mode === 'live' ? q.data?.positions.find((x) => x.symbol === symbol) : demoPositions.find((x) => x.symbol === symbol);
   const [quoteOpen, setQuoteOpen] = useState(false);
@@ -20,6 +26,7 @@ export function ExitRealityScreen() {
   const [loadingQuote, setLoadingQuote] = useState(false);
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const [secs, setSecs] = useState(30);
+  const [showMethod, setShowMethod] = useState(false);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => () => { if (timer.current) clearInterval(timer.current); }, []);
@@ -35,139 +42,181 @@ export function ExitRealityScreen() {
     try {
       if (mode === 'demo' || !p?.mint) {
         // Demo model quote from OpenDesign — explicitly NOT signable.
-        setQuote({ out: '3,942.18 USDC', min: '3,902.76', impact: '17.92%', route: 'BONK → SOL → USDC · Jupiter v6 · 3 hops', fetchedAt: 'demo' });
+        setQuote({ out: '3,942.18 USDC', min: '3,902.76 USDC', impact: '17.92%', route: 'BONK → SOL → USDC · Jupiter v6 · 3 hops', fetchedAt: 'demo' });
         startCountdown();
         return;
       }
       const amountRaw = p.balanceRaw;
       const r = await fetchExitQuote(p.mint, amountRaw, 100);
-      setQuote({ out: `${r.outAmountRaw} (raw)`, min: r.minimumOutRaw, impact: r.priceImpactPct ? `${r.priceImpactPct}%` : '—', route: r.routeLabel ?? 'Jupiter', fetchedAt: r.fetchedAt });
+      // Display only: raw integer amounts formatted with the output mint's decimals (string math, no floats).
+      setQuote({
+        out: `${formatRaw(r.outAmountRaw, USDC_DECIMALS)} USDC`, min: `${formatRaw(r.minimumOutRaw, USDC_DECIMALS)} USDC`,
+        impact: r.priceImpactPct ? `${r.priceImpactPct}%` : '—', route: r.routeLabel ?? 'Jupiter', fetchedAt: r.fetchedAt,
+      });
       startCountdown();
     } catch (e) {
       setQuoteError(e instanceof Error ? e.message : 'Quote failed');
     } finally { setLoadingQuote(false); }
   }
 
-  if (!p) return (<Screen><TopBar title="Exit Reality" onBack={() => router.back()} /><EmptyState title="No position" body="This token is not in the current portfolio." /></Screen>);
+  if (!p) return (
+    <Screen>
+      <TopBar title="Exit Reality" onBack={() => router.back()} />
+      <EmptyState title="No position" body={mode === 'live' && q.isLoading ? 'Loading your live portfolio…' : `${symbol} is not in the current portfolio.`} actionTitle="Back" onAction={() => router.back()} />
+    </Screen>
+  );
+
   const expired = secs <= 0 && quote != null;
+  const hasExit = p.estimatedExitUsd != null && p.estimatedExitUsd !== '';
+  const market = Number(p.marketValueUsd ?? 0);
+  const ratio = hasExit && market > 0 ? Number(p.estimatedExitUsd) / market : null;
+  const gapN = Number(p.exitGapPct ?? 0);
+  const gapTone = gapN <= -10 ? 'critical' : 'elevated';
+  const isDemo = mode === 'demo';
+  const goLiquidity = () => router.push({ pathname: '/liquidity/[symbol]', params: { symbol: p.symbol } });
 
   return (
-    <Screen>
-      <TopBar title="Exit Reality" sub={mode === 'demo' ? 'Model estimate' : 'Live portfolio'} onBack={() => router.back()} right={<RiskBadge level={p.riskLevel} />} />
+    <Screen
+      footer={<>
+        <Button title="Get live exit quote" icon="flash-outline" onPress={() => void getQuote()} loading={loadingQuote} />
+        <Button title="View liquidity analysis" variant="quiet" onPress={goLiquidity} />
+      </>}>
+      <TopBar title="Exit Reality" onBack={() => router.back()} right={<Pill label={hasExit ? 'Model estimate' : 'No estimate'} tone={hasExit ? 'signal' : 'neutral'} />} />
+
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <TokenAvatar symbol={p.symbol} size={44} />
-        <View>
-          <Text style={{ fontSize: 22, fontWeight: '600', color: colors.ink }}>{p.name}</Text>
-          <Text style={{ fontSize: 11, color: colors.ink3 }}>{p.symbol} · Solana · {p.primaryPool ?? '—'}</Text>
+        <TokenAvatar symbol={p.symbol} uri={p.logoUrl} size={48} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={text.h3} numberOfLines={1}>{p.name}</Text>
+          <Text style={[text.meta, { marginTop: 3 }]} numberOfLines={1}>{p.symbol} · Solana{p.primaryPool ? ` · ${p.primaryPool}` : ''}</Text>
         </View>
       </View>
 
-      <View style={{ paddingVertical: 8 }}>
-        <Text style={{ fontSize: 11, color: colors.ink3 }}>Estimated exit value</Text>
-        <Text style={{ fontSize: 44, fontWeight: '600', fontFamily: 'monospace', color: colors.ink, letterSpacing: -1 }}>{money(p.estimatedExitUsd)}</Text>
-        <Text style={{ fontSize: 12, color: colors.ink3, marginTop: 4 }}>Paper market value <Text style={{ fontFamily: 'monospace', color: colors.ink2 }}>{money(p.marketValueUsd)}</Text> <Text style={{ color: colors.elev }}>{pct(p.exitGapPct)}</Text></Text>
+      {/* Hero: estimated exit value — or an honest "not estimated" state. */}
+      <View accessible accessibilityLabel={hasExit ? `Estimated exit value ${money(p.estimatedExitUsd)}. Paper market value ${money(p.marketValueUsd)}. Gap ${pct(p.exitGapPct)}.` : 'Estimated exit value not available.'} style={{ marginTop: spacing.s2 }}>
+        <Text style={text.label}>Estimated exit value</Text>
+        {hasExit ? (
+          <>
+            <Text style={[text.valueXl, { marginTop: 8 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{money(p.estimatedExitUsd)}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: spacing.s3, marginTop: 8, flexWrap: 'wrap' }}>
+              <Text style={[text.small, { fontSize: 12 }]}>Paper market value <Text style={[text.valueSm, { fontSize: 12.5 }]}>{money(p.marketValueUsd)}</Text></Text>
+              <Text style={[text.valueSm, { fontSize: 12.5, color: gapN <= -10 ? colors.crit : colors.elev }]}>{pct(p.exitGapPct)}</Text>
+            </View>
+          </>
+        ) : (
+          <>
+            <Text style={[text.valueXl, { marginTop: 8, color: colors.ink4 }]}>—</Text>
+            <Text style={[text.small, { marginTop: 8 }]}>Pool depth has not been sampled for this position, so Aegis does not model an exit value. A live Jupiter quote below shows what the route would actually return.</Text>
+          </>
+        )}
       </View>
 
-      <View style={cardStyle}>
-        <DefList items={[
-          ['Paper market value', money(p.marketValueUsd)],
-          ['Estimated exit value', money(p.estimatedExitUsd)],
-          ['Potential exit gap', `${money(p.exitGapUsd)} · ${pct(p.exitGapPct)}`],
+      <View style={{ gap: spacing.s3 }}>
+        <CompareBar kind="market" label="Paper market value" value={money(p.marketValueUsd)} />
+        <CompareBar kind="exit" label="Estimated exit value" value={hasExit ? money(p.estimatedExitUsd) : 'Not estimated'} ratio={ratio} valueColor={hasExit ? colors.signal : colors.ink4} />
+        {hasExit ? <GapCallout label={`Potential exit gap · ${pct(p.exitGapPct)}`} value={money(p.exitGapUsd)} tone={gapTone} /> : null}
+      </View>
+      <Note>Estimate only. Selling your full position into current pool depth could cost more or less by the time a live order is routed.</Note>
+
+      <Section>
+        <Readout cells={[
+          { label: 'Est. price impact', value: p.priceImpactPct != null ? `${Number(p.priceImpactPct).toFixed(2)}%` : '—', color: Number(p.priceImpactPct ?? 0) > 15 ? colors.elev : undefined },
+          { label: 'Available liquidity', value: moneyCompact(p.liquidityUsd) },
+          { label: 'Estimated fees', value: p.symbol === 'BONK' && isDemo ? '$6.40' : '—' },
+          { label: 'Position size', value: tokenAmount(p.balanceUi), unit: p.symbol },
         ]} />
-        <Text style={{ fontSize: 10.5, color: colors.ink4, marginTop: 10, lineHeight: 15 }}>Estimate only. Selling your full position into current pool depth could cost more or less by the time a live order is routed.</Text>
-      </View>
+      </Section>
 
-      <View>
-        <SectionHead title="Exit metrics" />
-        <View style={[cardStyle, { flexDirection: 'row', flexWrap: 'wrap' }]}>
-          {[
-            ['Estimated price impact', `${p.priceImpactPct ?? '—'}%`],
-            ['Available liquidity', money(p.liquidityUsd)],
-            ['Estimated fees', p.symbol === 'BONK' && mode === 'demo' ? '$6.40' : '—'],
-            ['Position size', `${p.balanceUi?.toLocaleString()} ${p.symbol}`],
-          ].map(([k, v]) => (
-            <View key={k} style={{ width: '50%', paddingVertical: 8 }}>
-              <Text style={{ fontSize: 10.5, color: colors.ink4 }}>{k}</Text>
-              <Text style={{ fontSize: 15, fontFamily: 'monospace', color: colors.ink, marginTop: 3 }}>{v}</Text>
-            </View>
-          ))}
+      <Section title="Three values, one position" meta="Only 03 is signable">
+        <TimelineItem title="01 · Paper market value" time="Observed" body="Last price × balance. Useful as a reference, not as a promise of cash.">
+          <Text style={[text.valueSm, { marginTop: 8 }]}>{money(p.marketValueUsd)}</Text>
+        </TimelineItem>
+        <TimelineItem tone="elevated" title="02 · Model-based estimate" time={isDemo ? '12s old' : hasExit ? 'Sampled' : 'Unavailable'}
+          body={hasExit ? 'Simulates your full size against current AMM depth. This is the value shown above.' : 'Needs a pool-depth sample. Not available for this position yet.'}>
+          <View style={{ flexDirection: 'row', gap: spacing.s3, marginTop: 8, alignItems: 'baseline' }}>
+            <Text style={[text.valueSm, { color: hasExit ? colors.ink : colors.ink4 }]}>{hasExit ? money(p.estimatedExitUsd) : '—'}</Text>
+            {hasExit && p.priceImpactPct ? <Text style={[text.valueXs, { color: colors.elev }]}>{p.priceImpactPct}% impact</Text> : null}
+          </View>
+        </TimelineItem>
+        <TimelineItem tone="low" last title="03 · Live executable quote" time="On demand" body="A routable Jupiter quote with exact minimums and an expiry. Only this can be signed.">
+          <View style={{ flexDirection: 'row', gap: spacing.s3, marginTop: 8, alignItems: 'center' }}>
+            <Text style={[text.valueSm, { color: quote && !expired ? colors.ink : colors.ink3 }]}>{quote && !expired ? quote.out : 'Get quote'}</Text>
+            <Pill label={isDemo ? 'Demo · not signable' : 'Signable'} tone={isDemo ? 'neutral' : 'low'} />
+          </View>
+        </TimelineItem>
+      </Section>
+
+      <Section title="Liquidity" action="Pulse" onAction={goLiquidity}>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: spacing.s2, marginBottom: spacing.s1 }}>
+          <Text style={text.valueLg}>{moneyCompact(p.liquidityUsd)}</Text>
+          {p.symbol === 'BONK' && isDemo ? <Text style={[text.valueXs, { color: colors.crit, fontSize: 12 }]}>−8.4% / 24h</Text> : null}
         </View>
-      </View>
+        <DataRow label="Primary pool" value={p.primaryPool ?? '—'} />
+        <DataRow label="Route availability" value={isDemo ? '3 routes' : 'Jupiter'} sub={isDemo ? 'Jupiter · Raydium · Orca' : 'Resolved when a quote is requested'} />
+        <DataRow last label="Depth freshness" value={isDemo ? '12s ago' : p.sampledAt ? 'At fetch' : '—'} sub={isDemo ? 'Depth sample, not a quote' : 'Not a quote'} />
+      </Section>
 
-      <View>
-        <SectionHead title="Three values, one position" action="Read left to right" />
-        <View style={{ gap: 10 }}>
-          {[
-            ['01 · Paper market value', 'Observed', 'Last price × balance. Useful as a reference, not as a promise of cash.', money(p.marketValueUsd)],
-            ['02 · Model-based estimate', '12s old', 'Simulates your size against current AMM depth.', `${money(p.estimatedExitUsd)}${p.priceImpactPct ? ` · ${p.priceImpactPct}% impact` : ''}`],
-            ['03 · Live executable quote', 'On demand', 'A routable Jupiter quote with exact minimums, fees and an expiry. Only this can be signed.', mode === 'demo' ? 'Demo sheet only — not signable' : 'Get quote below'],
-          ].map(([t, tag, body, val]) => (
-            <View key={t} style={cardStyle}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={{ fontSize: 13, fontWeight: '600', color: colors.ink }}>{t}</Text><Text style={{ fontSize: 9.5, fontFamily: 'monospace', color: colors.ink4 }}>{tag.toUpperCase()}</Text></View>
-              <Text style={{ fontSize: 11.5, color: colors.ink3, marginTop: 5, lineHeight: 17 }}>{body}</Text>
-              <Text style={{ fontSize: 14, fontFamily: 'monospace', color: colors.ink, marginTop: 8 }}>{val}</Text>
-            </View>
-          ))}
-        </View>
-      </View>
-
-      <View>
-        <SectionHead title="Liquidity" action="Liquidity Pulse" onAction={() => router.push({ pathname: '/liquidity/[symbol]', params: { symbol: p.symbol } })} />
-        <View style={cardStyle}>
-          <DefList items={[
-            ['Depth', `${money(p.liquidityUsd)} ${p.symbol === 'BONK' && mode === 'demo' ? '−8.4% / 24h' : ''}`],
-            ['Primary pool', p.primaryPool ?? '—'],
-            ['Routes', '3 routes · Jupiter · Raydium · Orca'],
-            ['Quote freshness', mode === 'demo' ? '12s ago · depth sample, not a quote' : 'On demand'],
-          ]} />
-        </View>
-      </View>
-
-      <View style={{ borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 12 }}>
-        <Text style={{ fontSize: 12, fontWeight: '500', color: colors.ink2 }}>How the estimate is calculated</Text>
-        <Text style={{ fontSize: 11, lineHeight: 17, color: colors.ink3, marginTop: 6 }}>
-          Ripcord simulates a constant-product sell against sampled pool depth, then aggregates the best routes. It accounts for pool fee and your full balance, not a small test trade. Sampled depth and slippage curves can change block by block. A live quote supersedes this estimate and may be worse. This screen never implies guaranteed execution.
-        </Text>
-      </View>
-
-      <PrimaryButton title="Get live exit quote" onPress={() => void getQuote()} loading={loadingQuote} />
-      <GhostButton title="View liquidity analysis" onPress={() => router.push({ pathname: '/liquidity/[symbol]', params: { symbol: p.symbol } })} />
-      <Text style={{ fontSize: 10, color: colors.ink4, textAlign: 'center' }}>Sample data for {p.symbol}, 14 Dec 2026. Not financial advice.</Text>
+      <Section>
+        <Pressable accessibilityRole="button" accessibilityState={{ expanded: showMethod }} onPress={() => setShowMethod((s) => !s)}
+          style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44 }}>
+          <Text style={[text.bodyStrong, { fontSize: 13 }]}>How the estimate is calculated</Text>
+          <Ionicons name={showMethod ? 'remove' : 'add'} size={18} color={colors.ink3} />
+        </Pressable>
+        {showMethod ? (
+          <Text style={[text.small, { marginTop: spacing.s2 }]}>
+            Aegis simulates a constant-product sell against sampled pool depth, then aggregates the best routes. It accounts for the pool fee and your full balance, not a small test trade. Sampled depth can change block by block. A live quote supersedes this estimate and may be worse. This screen never implies guaranteed execution.
+          </Text>
+        ) : null}
+      </Section>
+      <Note center>{isDemo ? `Sample data for ${p.symbol}, 14 Dec 2026. ` : ''}Not financial advice.</Note>
+      <CoinGeckoAttribution demo={isDemo} />
 
       <BottomSheet
-        visible={quoteOpen} onClose={() => setQuoteOpen(false)} title={mode === 'demo' ? 'Demo exit quote (model)' : 'Live exit quote'}
+        visible={quoteOpen} onClose={() => setQuoteOpen(false)} kicker={isDemo ? 'Demo · model' : 'Jupiter · live route'} title="Exit quote"
         foot={expired ? (
           <>
-            <PrimaryButton title="Refresh quote" onPress={() => void getQuote()} />
-            <GhostButton title="Not now" onPress={() => setQuoteOpen(false)} />
+            <Button title="Refresh quote" onPress={() => void getQuote()} />
+            <Button title="Not now" variant="quiet" onPress={() => setQuoteOpen(false)} />
           </>
-        ) : quote ? (
+        ) : quote && !loadingQuote ? (
           <>
-            <PrimaryButton title="Review in Emergency Exit" onPress={() => { setQuoteOpen(false); router.push({ pathname: '/emergency-exit/[symbol]', params: { symbol: p.symbol } }); }} />
-            <GhostButton title="Not now" onPress={() => setQuoteOpen(false)} />
+            <Button title="Review in Emergency Exit" onPress={() => { setQuoteOpen(false); router.push({ pathname: '/emergency-exit/[symbol]', params: { symbol: p.symbol } }); }} />
+            <Button title="Not now" variant="quiet" onPress={() => setQuoteOpen(false)} />
+          </>
+        ) : quoteError ? (
+          <>
+            <Button title="Try again" variant="ghost" onPress={() => void getQuote()} />
+            <Button title="Close" variant="quiet" onPress={() => setQuoteOpen(false)} />
           </>
         ) : undefined}>
-        {loadingQuote ? <View style={{ alignItems: 'center', paddingVertical: 24, gap: 10 }}><ActivityIndicator color={colors.signal} /><Text style={{ color: colors.ink3, fontSize: 12 }}>Fetching Jupiter route…</Text></View> : null}
-        {quoteError ? <StateBanner tone="crit" title="No live quote" body={`${quoteError} The model estimate above is unchanged — it was never a quote.`} /> : null}
-        {quote && !loadingQuote ? (
-          <View style={{ gap: 12 }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Text style={{ fontSize: 13, fontWeight: '600', color: colors.ink }}>You sell {p.balanceUi?.toLocaleString()} {p.symbol}</Text>
-              <Text style={{ fontFamily: 'monospace', fontSize: 11, color: expired ? colors.crit : colors.signal }}>{expired ? 'Expired' : `0:${String(secs).padStart(2, '0')}`}</Text>
+        {loadingQuote ? (
+          <View style={{ alignItems: 'center', paddingVertical: spacing.s6, gap: 10 }} accessible accessibilityLabel="Fetching Jupiter route">
+            <ActivityIndicator color={colors.signal} />
+            <Text style={text.small}>Fetching Jupiter route…</Text>
+          </View>
+        ) : null}
+        {quoteError && !loadingQuote ? <StateBanner tone="crit" title="No live quote" body={`${quoteError} The model estimate is unchanged — it was never a quote.`} /> : null}
+        {quote && !loadingQuote && !quoteError ? (
+          <View style={{ gap: spacing.s3 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.s3 }}>
+              <Text style={[text.bodyStrong, { flex: 1 }]}>Sell {tokenAmount(p.balanceUi)} {p.symbol}</Text>
+              <Text style={[text.valueXs, { fontSize: 11.5, color: expired ? colors.crit : colors.signal }]} accessibilityLiveRegion="polite">{expired ? 'Expired' : `Expires 0:${String(secs).padStart(2, '0')}`}</Text>
             </View>
             <View style={{ height: 3, backgroundColor: colors.surface3, borderRadius: 2, overflow: 'hidden' }}>
               <View style={{ width: `${(secs / 30) * 100}%`, height: '100%', backgroundColor: expired ? colors.crit : colors.signal }} />
             </View>
-            {expired ? <StateBanner tone="crit" title="Quote expired" body="Pool depth moved outside the quote window. Refresh to get current output and impact. The expired values cannot be signed." /> : null}
-            <DefList items={[
-              ['Expected output', quote.out], ['Minimum received', quote.min], ['Price impact', quote.impact], ['Route', quote.route],
-              ['Network and pool fees', p.symbol === 'BONK' && mode === 'demo' ? '$6.41' : '—'],
-            ]} />
-            <StateBanner title={mode === 'demo' ? 'Demo only — this exact quote cannot be signed' : 'This quote can be signed'} body={mode === 'demo' ? 'Switch to a connected wallet for an executable Jupiter transaction.' : 'Continue to the review screen to see the exact transaction before approving.'} />
+            {expired ? <StateBanner tone="crit" title="Quote expired" body="Pool depth moved outside the quote window. Refresh for current output and impact. Expired values cannot be signed." /> : null}
+            <View style={expired ? { opacity: 0.45 } : null}>
+              <DataRow label="Expected output" value={quote.out} sub="Before slippage" />
+              <DataRow label="Minimum received" value={quote.min} sub="1.00% slippage protection" />
+              <DataRow label="Price impact" value={quote.impact} color={Number.parseFloat(quote.impact) > 15 ? colors.elev : undefined} />
+              <DataRow label="Route" value={quote.route} prose />
+              <DataRow last label="Network and pool fees" value={p.symbol === 'BONK' && isDemo ? '$6.41' : 'Shown in wallet'} prose={!isDemo} />
+            </View>
+            <StateBanner tone={isDemo ? 'info' : 'ok'} title={isDemo ? 'Demo only — this quote cannot be signed' : 'This quote can be signed'}
+              body={isDemo ? 'Connect a wallet in live mode for an executable Jupiter transaction.' : 'Continue to review the exact transaction before your wallet asks you to approve.'} />
           </View>
         ) : null}
       </BottomSheet>
     </Screen>
   );
 }
-export const _sp2 = spacing;
