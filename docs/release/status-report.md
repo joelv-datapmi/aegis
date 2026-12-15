@@ -3,22 +3,40 @@
 Date: 2026-12-15 (evening). Every "verified" item below was re-run in this
 workspace today, after the rebrand and the token-icon change.
 
-## Summary
+## Update: submission prep (2026-12-15, late evening)
 
-- **The submitted MVP works and is deployed.** The backend runs on Render,
-  and the signed release APK points at it. All core flows were verified on
-  the emulator with Fake Wallet.
-- **The product is now Aegis** (was Ripcord). The rebrand, the new brand
-  system, a UI refresh and live token icons are done in the working tree,
-  and tests and typechecks pass.
-- **None of that new work is committed or deployed yet.** `main` is level
-  with `origin/main` at `c8006b5`. 44 tracked files are modified, and
-  `branding/` plus three new mobile components are untracked.
-- **The newest release APK is one step behind the code.** It has the Aegis
-  name, fonts and splash, but was built before the token-icon change.
-- **Main open risks:** no real-wallet or device test, no QA evidence for the
-  refreshed UI, stale screenshots, and the signing key has no offline
-  backup yet.
+Checked against the Superteam "Seeker Mobile Apps with Coingecko Data"
+requirements.
+
+Done in this pass:
+
+- **CoinGecko attribution** ("Data provided by CoinGecko", linked) on
+  overview, portfolio, token, exit reality and emergency exit.
+- **Wallet-flow bug fixed.** On the Android 17 emulator, SIWS failed with
+  "Cannot reach Aegis API": Android blocks an app's network while the
+  wallet is in front, and the verify call fired before Aegis returned to
+  the foreground (`resolv: network access blocked` in logcat). The API
+  client now waits for the foreground and retries once. **Verified:**
+  Fake Wallet connect + SIWS → "SIWS verified" on the release APK against
+  the deployed backend.
+- **Cold-start hardening:** 45 s + 30 s attempts, an API warm-up ping at
+  launch, and a GitHub Actions workflow that pings `/health` every 10 min.
+- **Seeker:** the Wallet screen shows the `.skr` domain and Seeker Genesis
+  Token status (verified rendering on the emulator).
+- **README:** download section, "How Coingecko API is used", "How Solana
+  Mobile is used", four current screenshots (`docs/screenshots/`).
+- **Release APK v1.1.0** (versionCode 2), SHA-256
+  `7e2d7fbdf0fdb40bc1fd3a88883f36bebb86a6a503ca4d81204c12012343fb91`,
+  146,488,674 bytes, signed `CN=Ripcord` (same key), key scan clean,
+  installs over v1.0.0. Published as a GitHub release.
+
+Still open:
+
+1. **Render did not auto-deploy** the new backend commit. The live API
+   still says "Sign in to Ripcord" and returns no `logoUrl`. Sign-in works
+   regardless. Trigger a manual deploy in the Render dashboard.
+2. **Demo video** (≤ 3 min, public link) not recorded.
+3. Real device / real wallet never tested.
 
 ## Where each part stands
 

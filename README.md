@@ -92,35 +92,88 @@ flowchart LR
 | `packages/ui` | OpenDesign design tokens: colours, spacing, radius, font families (Geist / Inter / Geist Mono) and the text ramp. |
 | `branding/` | Aegis brand system: guidelines, master SVGs, icon sources and the generator script. |
 
-## How the integrations work
+## Download & try it
 
-**CoinGecko (Analyst plan, backend-only).** Server-side clients call
-`pro-api.coingecko.com` with `x-cg-pro-api-key` (Demo keys use the public
-host). Used for USD prices (`/simple/token_price/solana`), onchain token +
-top-pool data (`/onchain/networks/solana/tokens/{mint}?include=top_pools`),
-top holders, and — as a labelled fallback when the public RPC rejects
-token-account queries — wallet balances (`/onchain/wallets/{addr}/balances`,
-whose payload carries `balance_raw`, decimals and USD values). Responses are
-cached 30s; 401/429 surface truthfully (never fabricate prices). Token
-icons come from onchain `tokens/multi` (`image_url`); without a key the
-backend uses the public GeckoTerminal API, which serves the same data.
-Icons are cached 24 h per mint. **Key
-validation finding:** CoinGecko pool payloads expose USD depth
+- **APK:** [Aegis v1.1.0 (Android, signed release)](https://github.com/joelv-datapmi/ripcord/releases/latest)
+  — the APK talks to the deployed backend at `https://ripcord-api.onrender.com`.
+- **Wallet:** any Mobile Wallet Adapter wallet, or Solana Mobile's
+  [Fake Wallet](https://github.com/solana-mobile/mobile-wallet-adapter/tree/main/android/fakewallet)
+  on an emulator.
+- **Flow to try:** open Aegis → finish onboarding (demo mode) → **Wallet**
+  tab → **Connect wallet** → approve in the wallet → **Sign in with
+  Solana** → approve → Session shows **SIWS verified** and the app switches
+  to live mode with your wallet's portfolio.
+- The backend runs on a free tier and may sleep. The app wakes it at
+  launch and retries once, so the first request can take up to a minute.
+
+<p>
+  <img src="docs/screenshots/aegis-overview.png" width="200" alt="Overview: market value vs estimated exit value" />
+  <img src="docs/screenshots/aegis-token.png" width="200" alt="Token intelligence with CoinGecko market data" />
+  <img src="docs/screenshots/aegis-exit.png" width="200" alt="Exit Reality: market, model estimate, live quote" />
+  <img src="docs/screenshots/aegis-wallet.png" width="200" alt="Wallet connected over Mobile Wallet Adapter with SIWS verified" />
+</p>
+
+## How Coingecko API is used
+
+CoinGecko is the market-data core of Aegis. Every call goes through our own
+backend (`apps/api`), so **no API key ships in the APK** (byte-scanned) and
+none is committed (`.env` is git-ignored; `.env.example` has placeholders).
+
+| What the app shows | CoinGecko endpoint |
+|---|---|
+| USD value of every holding (paper market value) | `/simple/token_price/solana` |
+| Token name, price, FDV, top pools and pool USD depth | `/onchain/networks/solana/tokens/{mint}?include=top_pools` |
+| Holder concentration | `/onchain/networks/solana/tokens/{mint}/top_holders` |
+| Wallet balances when the public RPC rejects token-account queries | `/onchain/wallets/{addr}/balances?networks=solana` |
+| Token icons | `/onchain/networks/solana/tokens/multi/{mints}` (`image_url`) |
+
+The Analyst plan uses `pro-api.coingecko.com` with `x-cg-pro-api-key`.
+Responses are cached 30 s (icons 24 h per mint); 401/429 are surfaced
+truthfully and prices are never fabricated. Without a key, icons come from
+the public GeckoTerminal API, which serves the same onchain data.
+
+**Attribution:** every screen that shows CoinGecko data carries a
+"Data provided by CoinGecko" link to coingecko.com, next to the data
+(overview, portfolio, token, exit reality, emergency exit).
+
+**Key finding:** CoinGecko pool payloads expose USD depth
 (`reserve_in_usd`) but not raw token reserves, fees are sometimes `null`,
-and top pools are often concentrated-liquidity — so live *model* estimates
-stay honestly unavailable (see Limitations); the executable path is Jupiter.
+and top pools are often concentrated-liquidity. So live *model* estimates
+stay honestly unavailable (see Limitations); the executable path is a live
+Jupiter quote.
 
-**Solana Mobile / MWA.** The app uses `@wallet-ui/react-native-kit` +
-`@solana/kit`: wallet discovery/authorization through Mobile Wallet Adapter,
-SIWS via the wallet-standard payload (server nonce → wallet signs → server
-rebuilds the canonical message and verifies ed25519, with replay/expiry
-protection), and Jupiter transactions decoded with Kit, signed only in the
-wallet after hold-to-approve review, then broadcast via RPC with
-confirmation polling. Verified end-to-end with Fake Wallet on the emulator
-(connect/disconnect/reconnect, SIWS verified). No Seeker hardware was used —
-we don't own a Seeker, and we don't claim otherwise.
+## How Solana Mobile is used
 
-**Risk engine.** `constantProductSell`: `out = a·R_out/(R_in+a)` with fee,
+- **Template:** the app is the official
+  `npx solana-mobile create` **expo-kit-wallet** template
+  (`@solana/kit` + `@wallet-ui/react-native-kit`), extended — not reskinned.
+- **Mobile Wallet Adapter:** wallet discovery, authorize, disconnect and
+  reconnect. The connected address drives the live portfolio.
+- **Sign-In-with-Solana:** the server issues a single-use nonce (5-min
+  expiry); the wallet signs the SIWS payload over MWA; the server rebuilds
+  the canonical message and verifies ed25519, rejecting replays, expired
+  nonces, wrong domains and wrong statements.
+- **Signing a real exit:** Emergency Exit fetches a live Jupiter quote,
+  the backend builds the unsigned swap, the app decodes it with Kit, and
+  the **wallet signs it over MWA** only after a hold-to-approve review.
+  The app then broadcasts via RPC and polls confirmation. Aegis never has
+  custody and never signs for you.
+- **Seeker:** the Wallet screen shows the connected wallet's primary `.skr`
+  domain and whether it holds the Seeker Genesis Token (read from mainnet).
+- **Verified:** end to end with Fake Wallet on an emulator
+  (connect/disconnect/reconnect, SIWS verified). No Seeker hardware was
+  used, and no mainnet transaction was signed during testing.
+
+## Built during the hackathon
+
+Everything in this repo was built during the hackathon (build plan dated
+14 Dec 2026), starting from the official template: the backend, risk
+engine, all ten screens, SIWS, the Jupiter exit flow, the Aegis brand and
+the CoinGecko integration.
+
+## Risk engine
+
+ `constantProductSell`: `out = a·R_out/(R_in+a)` with fee,
 integer floor division; `estimateExit` composes market value, model exit,
 gap and impact from decimal strings scaled by token decimals. Zero/missing
 depth → `illiquid` + `null` exit (never zero). Fees above proceeds clamp the
@@ -137,9 +190,8 @@ pnpm install
 cp .env.example .env        # optional keys; app runs keyless for demo/dev
 pnpm dev:api                # backend on :3000 (emulator: http://10.0.2.2:3000)
 
-# Option A — release APK (standalone, no Metro): already-built artifact at
-#   apps/mobile/android/app/build/outputs/apk/release/app-release.apk
-adb install -r apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+# Option A — release APK (standalone, no Metro): download from GitHub Releases, then
+adb install -r aegis-v1.1.0.apk
 
 # Option B — dev client + Metro
 cd apps/mobile/android && ./gradlew :app:assembleDebug -x lint -PreactNativeArchitectures=x86_64
@@ -158,11 +210,10 @@ cd apps/mobile/android && ./gradlew :app:assembleRelease         # release-signe
 
 ## Screenshots & demo
 
-Actual running-app screenshots: `docs/testing/screenshots/` (incl.
-SIWS-verified wallet screen and small-screen captures). **These were taken
-before the Aegis rebrand and UI refresh;** they show the old name and
-styling and need to be retaken. 60–90s demo script:
-`docs/release/demo-script.md`. Record with `docs/release/demo-checklist.md`.
+Current screenshots: `docs/screenshots/`. Earlier validation captures
+(pre-rebrand UI): `docs/testing/screenshots/`. Demo script:
+`docs/release/demo-script.md`; recording checklist:
+`docs/release/demo-checklist.md`.
 
 ## Configuration
 
@@ -185,10 +236,6 @@ the APK** (byte-scan verified).
   may spin down when idle; see `docs/release/deployment.md`). Release APK is
   signed with a locally generated key kept outside the repo
   (`docs/release/signing.md`) and embeds the deployed API URL.
-- The rebrand, UI refresh and token icons are **not committed yet**. The
-  deployed backend therefore does not return `logoUrl`, and the current
-  release APK was built before the token-icon change. See
-  `docs/release/status-report.md`.
 
 Current status: `docs/release/status-report.md`. Full evidence:
 `docs/testing/post-mvp-audit.md`,

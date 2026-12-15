@@ -9,7 +9,13 @@ import { createSignInSession } from '@/features/wallet/util/create-sign-in-sessi
 import { useMobileWallet } from '@wallet-ui/react-native-kit';
 import { getBase64Decoder } from '@solana/kit';
 import { BottomSheet, Button, DataRow, Note, PageHead, Screen, Section, StatusDot } from '@/components/ripcord/ui';
+import { useGetPrimarySkrDomain } from '@/features/wallet/data-access/use-get-primary-skr-domain';
+import { useHasSeekerGenesisToken } from '@/features/wallet/data-access/use-has-seeker-genesis-token';
+import type { Address } from '@solana/kit';
+import Constants from 'expo-constants';
 import { siwsNonce, siwsVerify } from './api';
+
+const APP_VERSION = Constants.expoConfig?.version ?? '1.1.0';
 import { DEMO_ADDRESS } from './demo-data';
 import { useRc } from './store';
 
@@ -107,6 +113,7 @@ export function WalletScreen() {
         <View style={{ marginTop: spacing.s3 }}>
           <DataRow label="Wallet cluster" value={`Solana ${cluster.label}`} sub="Signing and wallet authorization" />
           <DataRow label="Data mode" value={mode === 'demo' ? 'Demo' : 'Live'} sub={mode === 'demo' ? 'Illustrative sample' : 'Wallet balances via RPC'} />
+          {account ? <SeekerRows address={account.address} /> : null}
           <DataRow last label="Session" value={sessionToken ? 'SIWS verified' : account ? 'Wallet authorized' : '—'}
             sub={sessionToken ? 'Signed message verified by API' : account ? 'Not yet verified with a signature' : undefined}
             color={sessionToken ? colors.low : undefined} />
@@ -158,7 +165,7 @@ export function WalletScreen() {
         ) : null}
       </Section>
 
-      <Note center style={{ marginTop: spacing.s2 }}>Aegis 1.0.0 · Solana {cluster.label} · {mode === 'demo' ? 'Illustrative demo.' : 'Live mode.'} Not financial advice.</Note>
+      <Note center style={{ marginTop: spacing.s2 }}>Aegis {APP_VERSION} · Solana {cluster.label} · {mode === 'demo' ? 'Illustrative demo.' : 'Live mode.'} Not financial advice.</Note>
 
       <BottomSheet visible={disconnectOpen} onClose={() => setDisconnectOpen(false)} title="Disconnect this wallet?"
         foot={<>
@@ -208,3 +215,16 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.line },
   rowIcon: { width: 32, height: 32, borderRadius: 9, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
 });
+
+/** Seeker identity: primary .skr domain and Seeker Genesis Token ownership (always read from mainnet). */
+function SeekerRows({ address }: { address: Address }) {
+  const skr = useGetPrimarySkrDomain(address);
+  const genesis = useHasSeekerGenesisToken(address);
+  return (
+    <>
+      <DataRow label=".skr domain" value={skr.isLoading ? 'Checking…' : skr.isError ? 'Unavailable' : skr.data ?? 'None'} sub="Seeker name service · mainnet" />
+      <DataRow label="Seeker Genesis Token" value={genesis.isLoading ? 'Checking…' : genesis.isError ? 'Unavailable' : genesis.data ? 'Seeker verified' : 'Not held'}
+        sub="Checked on mainnet" color={genesis.data ? colors.low : undefined} />
+    </>
+  );
+}

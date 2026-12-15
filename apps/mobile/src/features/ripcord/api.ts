@@ -1,4 +1,5 @@
 import type { Dashboard, Portfolio } from '@ripcord/contracts';
+import { AppState } from 'react-native';
 
 export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'http://10.0.2.2:3000').replace(/\/$/, '');
 
@@ -11,9 +12,25 @@ export class ApiError extends Error { constructor(public status: number, message
  */
 const ATTEMPT_TIMEOUTS_MS = [45_000, 30_000];
 
+/**
+ * Recent Android versions block network access for an app while another app (the wallet) is in
+ * front. A wallet request resolves while the wallet is still on screen, so wait until Aegis is in
+ * the foreground again before sending (at most 30 s, then try anyway).
+ */
+function untilForeground(): Promise<void> {
+  if (AppState.currentState === 'active') return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = () => { clearTimeout(timer); sub.remove(); resolve(); };
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') done(); });
+    const timer = setTimeout(done, 30_000);
+  });
+}
+
 export async function apiJson<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response | null = null;
-  for (const ms of ATTEMPT_TIMEOUTS_MS) {
+  for (const [i, ms] of ATTEMPT_TIMEOUTS_MS.entries()) {
+    if (i > 0) await new Promise((r) => setTimeout(r, 1_500));
+    await untilForeground();
     try {
       res = await fetch(`${API_URL}${path}`, { headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(ms), ...init });
       break;

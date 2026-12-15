@@ -63,11 +63,23 @@ screen against OpenDesign, Fake Wallet connect/disconnect/reconnect, SIWS
 verified, 320 dp layouts, back navigation. Screenshots:
 `docs/testing/screenshots/`.
 
+## Release APK v1.1.0 on the emulator (2026-12-15)
+
+Fresh install, onboarding → demo overview → portfolio → BONK token →
+Exit Reality; then live mode → Connect (Fake Wallet) → Sign in with
+Solana → **SIWS verified** against `https://ripcord-api.onrender.com`.
+CoinGecko attribution and the Seeker rows render. Screenshots:
+`docs/screenshots/`.
+
+Bug found and fixed: SIWS verify failed with "Cannot reach Aegis API"
+because Android blocks network for an app while the wallet is in front
+(`resolv: network access blocked`). `apiJson` now waits for
+`AppState === 'active'` and retries once.
+
 ## Not verified
 
-- **Refreshed UI.** No screenshots or QA notes exist for the Aegis UI
-  (fonts, animated splash, new components, token icons). The screenshots
-  in `docs/testing/screenshots/` show the old name and styling.
+- **Refreshed UI in depth.** Small screens (320 dp), long names and the
+  emergency-exit flow were not re-checked after the refresh.
 - Real-wallet SIWS sign-in and live Jupiter sign/send (Fake Wallet on an
   emulator only; nothing signed or broadcast on mainnet).
 - Token icons against the deployed backend (the change is not deployed).
