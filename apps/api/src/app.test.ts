@@ -231,6 +231,23 @@ describe('ripcord api', () => {
     // Live exit estimates stay honest-unavailable: no raw reserves from CoinGecko pool payloads.
     expect(body.positions.every((p) => p.estimatedExitUsd === null)).toBe(true);
   });
+  it('live portfolio with zero holdings succeeds via empty CG fallback (not 500)', async () => {
+    const fetchFn = vi.fn(async (url: string | URL, init?: RequestInit) => {
+      const u = String(url);
+      const bodyText = typeof init?.body === 'string' ? init.body : '';
+      if (bodyText.includes('getTokenAccountsByOwner')) return new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, error: { code: -32602, message: 'Invalid params: String is the wrong size.' } }), { status: 200 });
+      if (bodyText.includes('getBalance')) return new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, result: { value: 0 } }), { status: 200 });
+      if (u.includes('/onchain/wallets/')) return new Response(JSON.stringify({ data: { attributes: { total_value_usd: '0', total_holdings: 0, balances: [] } } }), { status: 200 });
+      if (u.includes('/simple/token_price/')) return new Response(JSON.stringify({ so11111111111111111111111111111111111111112: { usd: 200 } }), { status: 200 });
+      return new Response('{}', { status: 404 });
+    }) as unknown as typeof fetch;
+    const app = createApp({ COINGECKO_API_KEY: 'test-key', COINGECKO_PLAN: 'analyst' }, { fetchFn });
+    const res = await app.request(`/v1/wallets/${WALLET}/portfolio`);
+    expect(res.status).toBe(200);
+    const body = await res.json() as { positions: Array<{ symbol: string }>; totalMarketValueUsd: string };
+    expect(body.positions.map((p) => p.symbol)).toEqual(['SOL']);
+    expect(body.totalMarketValueUsd).toBe('0');
+  });
   it('portfolio rejects a base58 string that does not decode to 32 bytes', async () => {
     const app = createApp({}, { fetchFn: mockFetch() });
     const res = await app.request(`/v1/wallets/${'z'.repeat(44)}/portfolio`);

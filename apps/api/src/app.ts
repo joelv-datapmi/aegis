@@ -78,7 +78,6 @@ export function createApp(env: Env = process.env as Env, deps?: { fetchFn?: type
       try {
         const wb = (await cg.walletBalances(address)) as CgWalletBalances;
         const balances = wb.data?.attributes?.balances ?? [];
-        if (!balances.length) throw rpcErr;
         usedCgFallback = true;
         warnings.push('Solana RPC token accounts unavailable; balances via CoinGecko Analyst wallet data (first page).');
         accounts = balances
